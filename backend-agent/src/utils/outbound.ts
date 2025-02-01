@@ -1,16 +1,23 @@
 import twilio from 'twilio';
 import https from 'https';
+import { configDotenv } from 'dotenv';
+import { ENV_ERROR } from '../errors/Errors.js';
 
+configDotenv();
 // Twilio configuration
-const TWILIO_ACCOUNT_SID = 'ACcacbd345d3aaa8dec3d4cba3f60d31ca';
-const TWILIO_AUTH_TOKEN = '93d55ffe0e2d27322e8e1f32f0d94d62';
-const TWILIO_PHONE_NUMBER = '+18316181897';
-const DESTINATION_PHONE_NUMBER = '+917357392000';
+const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
+const TWILIO_PHONE_NUMBER = process.env.TWILIO_PHONE_NUMBER;
+
+if(!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_PHONE_NUMBER){
+    throw Error(ENV_ERROR);
+}
 
 // Ultravox configuration
-const ULTRAVOX_API_KEY = 'PlGyhaJT.85hhfBDVFTRS8qr4tD8KKPOouuKOiNlu';
+const ULTRAVOX_API_KEY = process.env.ULTRAVOX_API_KEY;
 const SYSTEM_PROMPT = 'You are Anjali, you are tushar girlfriend , talk to him like a nice girlfriend and tease a bit only talk in hindi';
 
+const DESTINATION_PHONE_NUMBER = '+917017446342';
 const ULTRAVOX_CALL_CONFIG = {
     systemPrompt: SYSTEM_PROMPT,
     model: 'fixie-ai/ultravox',
@@ -48,18 +55,21 @@ async function createUltravoxCall() {
 async function main() {
     try {
         console.log('Creating Ultravox call...');
-        const data = await createUltravoxCall();
+        // add proper types (todo)
+        const data: any = await createUltravoxCall();
         console.log('Got joinUrl:', data);
 
         const client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
         const call = await client.calls.create({
             twiml: `<Response><Connect><Stream url="${data.joinUrl}"/></Connect></Response>`,
             to: DESTINATION_PHONE_NUMBER,
-            from: TWILIO_PHONE_NUMBER
+            // fix this (todo)
+            from: TWILIO_PHONE_NUMBER!
         });
 
         console.log('Call initiated:', call.sid);
-    } catch (error) {
+        // add type (todo)
+    } catch (error: any) {
         console.error('Error:', error.message);
     }
 }

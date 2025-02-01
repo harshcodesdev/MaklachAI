@@ -1,6 +1,8 @@
 import express from 'express';
 import https from 'https';
 import twilio from 'twilio';
+import twilioPkg from 'twilio';
+const { twiml } = twilioPkg;
 
 const app = express();
 const port = 3000;
@@ -10,7 +12,7 @@ const ULTRAVOX_API_KEY = 'PlGyhaJT.85hhfBDVFTRS8qr4tD8KKPOouuKOiNlu';
 const ULTRAVOX_API_URL = 'https://api.ultravox.ai/api/calls';
 
 // Ultravox configuration
-const SYSTEM_PROMPT = 'Your name is Steve. You are receiving a phone call. Ask them their name and see how they are doing.';
+const SYSTEM_PROMPT = 'Your name is Steve and you are a friendly customer care person, ask their name and talk to them and greet them.';
 
 const ULTRAVOX_CALL_CONFIG = {
     systemPrompt: SYSTEM_PROMPT,
@@ -49,7 +51,8 @@ async function createUltravoxCall() {
 app.post('/incoming', async (req, res) => {
     try {
         console.log('Incoming call received');
-        const response = await createUltravoxCall();
+        // add types (todo)
+        const response: any = await createUltravoxCall();
         const twiml = new twilio.twiml.VoiceResponse();
         const connect = twiml.connect();
         connect.stream({
