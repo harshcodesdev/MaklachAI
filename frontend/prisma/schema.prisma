@@ -15,7 +15,7 @@ model User {
   salt        String?
   password    String?
   image       String?
-  secondsUsed Int           @default(0)
+  minutesUsed
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   assistants  Assistant[]
@@ -96,11 +96,11 @@ enum campaignStatus {
 }
 
 model Campaign {
-  id          String  @id @default(cuid())
+  id          String @id @default(cuid())
   name        String
   description String?
 
-  assistantId    String
+  assistantId String
   voiceAssistant Assistant @relation(fields: [assistantId], references: [id])
 
   numberId String
@@ -114,22 +114,23 @@ model Campaign {
 
   status campaignStatus
 
-  createdAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model callHistory{
+  id          String  @id @default(cuid())
+  assistantName String
+  campaignName  String
+  customerName  String?
+  customerNumber String
+  callAnswered  Boolean @default(false)
+  callStartedAt DateTime?
+  callEndedAt   DateTime?
+  callDuration  Int?
+  callSummary   String?
+  transcript   String?
+  createdAt DateTime @default(now()) 
   updatedAt DateTime @updatedAt
 }
 
-model callHistory {
-  id             String    @id @default(cuid())
-  assistantName  String
-  campaignName   String
-  customerName   String?
-  customerNumber String
-  callAnswered   Boolean   @default(false)
-  callStartedAt  DateTime?
-  callEndedAt    DateTime?
-  callDuration   Int?
-  callSummary    String?
-  transcript     String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-}
