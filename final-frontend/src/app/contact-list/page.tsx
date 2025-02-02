@@ -37,76 +37,82 @@ import { Plus, Search, Pencil, Trash2, Upload } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
 
-
-
 export interface ListFormData {
-    name: string
-    description: string
-    file: File | null
-  }
-  export interface ContactList {
-    id: string
-    name: string
-    description: string
-    createdAt: string
-    totalContacts: number
-    file?: File | null
-  }
-  
+  name: string
+  description: string
+  file: File | null
+}
+
+export interface ContactList {
+  id: string
+  name: string
+  description: string
+  createdAt: string
+  totalContacts: number
+  file?: File | null
+}
+
 export default function ContactListPage() {
-    const [lists, setLists] = useState<ContactList[]>([])
-    const [isDialogOpen, setIsDialogOpen] = useState(false)
-    const [searchTerm, setSearchTerm] = useState("")
-    const [editingList, setEditingList] = useState<ContactList | null>(null)
-    const [formData, setFormData] = useState<ListFormData>({
-      name: "",
-      description: "",
+  const [lists, setLists] = useState<ContactList[]>([])
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [editingList, setEditingList] = useState<ContactList | null>(null)
+  const [formData, setFormData] = useState<ListFormData>({
+    name: "",
+    description: "",
+    file: null
+  })
+
+  // Filter lists based on search term
+  const filteredLists = lists.filter(list => 
+    list.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    list.description.toLowerCase().includes(searchTerm.toLowerCase())
+  )
+
+  const handleCreate = () => {
+    if (!formData.name.trim()) {
+      toast.error("Please enter a list name")
+      return
+    }
+
+    if (editingList) {
+      setLists(prevLists =>
+        prevLists.map(list =>
+          list.id === editingList.id
+            ? { ...list, name: formData.name, description: formData.description }
+            : list
+        )
+      )
+      toast.success("Contact list updated successfully")
+    } else {
+      const newList: ContactList = {
+        id: Math.random().toString(36).substr(2, 9),
+        name: formData.name,
+        description: formData.description,
+        createdAt: new Date().toLocaleString(),
+        totalContacts: 0
+      }
+      setLists(prev => [...prev, newList])
+      toast.success("Contact list created successfully")
+    }
+    handleCloseDialog()
+  }
+
+  const handleEdit = (list: ContactList) => {
+    setEditingList(list)
+    setFormData({
+      name: list.name,
+      description: list.description,
       file: null
     })
-  
-    const handleCreate = () => {
-      if (!formData.name.trim()) {
-        toast.error("Please enter a list name")
-        return
-      }
-  
-      if (editingList) {
-        setLists(prevLists =>
-          prevLists.map(list =>
-            list.id === editingList.id
-              ? { ...list, name: formData.name, description: formData.description }
-              : list
-          )
-        )
-        toast.success("Contact list updated successfully")
-      } else {
-        const newList: ContactList = {
-          id: Math.random().toString(36).substr(2, 9),
-          name: formData.name,
-          description: formData.description,
-          createdAt: new Date().toLocaleString(),
-          totalContacts: 0
-        }
-        setLists(prev => [...prev, newList])
-        toast.success("Contact list created successfully")
-      }
-      handleCloseDialog()
-    }
-  
-    const handleEdit = (list: ContactList) => {
-      setEditingList(list)
-      setFormData({
-        name: list.name,
-        description: list.description,
-        file: null
-      })
-      setIsDialogOpen(true)
-    }
-  
-    const handleDelete = (id: string) => {
-      setLists(prev => prev.filter(list => list.id !== id))
-      toast.success("Contact list deleted successfully")
-    }
+    setIsDialogOpen(true)
+  }
+
+  const handleDelete = (id: string) => {
+    setLists(prev => prev.filter(list => list.id !== id))
+    toast.success("Contact list deleted successfully")
+  }
+
   const handleCloseDialog = () => {
     setIsDialogOpen(false)
     setEditingList(null)
@@ -136,12 +142,11 @@ export default function ContactListPage() {
         </header>
 
         {lists.length === 0 ? (
-          // Empty state
           <div className="flex flex-col items-center justify-center min-h-[80vh]">
             <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mb-6">
               <img 
                 src="/api/placeholder/80/80"
-                alt=" Logo"
+                alt="Logo"
                 className="w-12 h-12"
               />
             </div>
@@ -160,7 +165,6 @@ export default function ContactListPage() {
             </Button>
           </div>
         ) : (
-          // List view
           <div className="p-4">
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-4">
@@ -198,9 +202,13 @@ export default function ContactListPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLists.map((list:any) => (
+                  {filteredLists.map((list: ContactList) => (
                     <TableRow key={list.id}>
-                   <Link href={`/contact-list/${list.id}`}>   <TableCell className="font-medium underline">{list.name}</TableCell> </Link>
+                      <TableCell>
+                        <Link href={`/contact-list/${list.id}`}>
+                          <span className="font-medium underline">{list.name}</span>
+                        </Link>
+                      </TableCell>
                       <TableCell>{list.createdAt}</TableCell>
                       <TableCell>{list.description}</TableCell>
                       <TableCell>{list.totalContacts}</TableCell>
@@ -228,7 +236,6 @@ export default function ContactListPage() {
           </div>
         )}
 
-        {/* Create/Edit Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
@@ -239,7 +246,6 @@ export default function ContactListPage() {
             <Tabs defaultValue="details">
               <TabsList className="grid w-full grid-cols-1 bg-card">
                 {/* <TabsTrigger value="details">Details</TabsTrigger> */}
-
               </TabsList>
 
               <TabsContent value="details" className="space-y-4">
@@ -259,30 +265,6 @@ export default function ContactListPage() {
                       value={formData.description}
                       onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                     />
-                  </div>
-               
-                </div>
-              </TabsContent>
-
-              <TabsContent value="upload" className="space-y-4">
-                <div className="grid gap-4 py-4">
-                  
-                </div>
-              </TabsContent>
-
-              <TabsContent value="manual" className="space-y-4">
-                <div className="grid gap-4 py-4">
-                  <div className="grid gap-2">
-                    <Label>Name</Label>
-                    <Input placeholder="Contact name" />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Phone Number</Label>
-                    <Input placeholder="Contact phone number" />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label>Email</Label>
-                    <Input placeholder="Contact email" />
                   </div>
                 </div>
               </TabsContent>

@@ -12,7 +12,10 @@ export async function createCampaign(formData: FormData) {
     
     if (!session?.userId) {
       throw new Error("Not authenticated");
+      
     }
+
+    console.log(formData);
 
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { addContact } from '../../../actions/contactList/addContact.action';
+import { addContact } from '../../actions/contactList/addContact.action';
 
 interface AddContactFormProps {
   contactListId: string;

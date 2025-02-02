@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { addListData } from '../../../actions/contactList/addListData.action';
+import { addListData } from '../../actions/contactList/addListData.action';
 
 
 export default function ContactUploader({ contactListId }: any) {

@@ -17,6 +17,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
+import Link from "next/link"
 
 export function NavMain({
   items,
@@ -45,10 +46,11 @@ export function NavMain({
           >
             <SidebarMenuItem>
                 <SidebarMenuButton tooltip={item.title}>
-                 <span className="text-lg">
-                 {item.icon && <item.icon />}
+              <span className="text-lg">
+              <Link href={item.url}>  {item.icon && <item.icon />}       </Link>
                   </span> 
-                  <span className="text-lg">{item.title}</span>
+                  <Link href={item.url}>    <span className="text-lg">{item.title}</span>  </Link>
+         
                 </SidebarMenuButton>
               <CollapsibleContent>
                 <SidebarMenuSub>

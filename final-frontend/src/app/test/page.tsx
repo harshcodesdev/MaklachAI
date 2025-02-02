@@ -1,18 +1,18 @@
 "use client";
 import { useState } from "react";
-import createTestUser from "../../../actions/user/create-test-user.action";
-import { createAssistant } from "../../../actions/assistant/createAssistant.action";
+import createTestUser from "../../actions/user/create-test-user.action";
+import { createAssistant } from "../../actions/assistant/createAssistant.action";
 import { speakFirstType } from "@prisma/client";
-import { updateAssistant } from "../../../actions/assistant/updateAssistant.action";
-import { deleteAssistant } from "../../../actions/assistant/deleteAssistant.action";
-import { createPhoneNumber } from "../../../actions/user-phone-no/createPhoneNumber.action";
-import { updatePhoneNumber } from "../../../actions/user-phone-no/updatePhoneNumber.action";
-import { deletePhoneNumber } from "../../../actions/user-phone-no/deletePhoneNumber.action";
+import { updateAssistant } from "../../actions/assistant/updateAssistant.action";
+import { deleteAssistant } from "../../actions/assistant/deleteAssistant.action";
+import { createPhoneNumber } from "../../actions/user-phone-no/createPhoneNumber.action";
+import { updatePhoneNumber } from "../../actions/user-phone-no/updatePhoneNumber.action";
+import { deletePhoneNumber } from "../../actions/user-phone-no/deletePhoneNumber.action";
 import ContactUploader from "@/components/ContactList/ContactUploader";
-import { createContactList } from "../../../actions/contactList/createContactList.action";
+import { createContactList } from "../../actions/contactList/createContactList.action";
 import AddContactForm from "@/components/ContactList/AddContactForm";
-import CampaignForm from "@/components/Campaign/CampaignForm";
-import { createCampaign } from "../../../actions/campaign/createCampaign.actions";
+// import CampaignForm from "@/components/Campaign/CampaignForm";
+import { createCampaign } from "../../actions/campaign/createCampaign.actions";
 
 export default function Test() {
   const [user, setUser] = useState<any>(null);
@@ -146,7 +146,7 @@ export default function Test() {
         </div>
       )}
       
-      <CampaignForm onSubmit={handleSubmit} />
+      {/* <CampaignForm onSubmit={handleSubmit} /> */}
       
       {user && <pre>{JSON.stringify(user, null, 2)}</pre>}
       {/* <ContactUploader contactListId="cm6nmhake00047aenh24edu11" /> */}
