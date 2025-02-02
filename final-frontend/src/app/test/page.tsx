@@ -13,6 +13,7 @@ import { createContactList } from "../../../actions/contactList/createContactLis
 import AddContactForm from "@/components/ContactList/AddContactForm";
 import CampaignForm from "@/components/Campaign/CampaignForm";
 import { createCampaign } from "../../../actions/campaign/createCampaign.actions";
+import CampaignManager from "@/components/Campaign/CampaignManager.action";
 
 export default function Test() {
   const [user, setUser] = useState<any>(null);
@@ -113,7 +114,7 @@ export default function Test() {
       const response = await createCampaign(formData);
       
       if (!response.success) {
-        setError(response.message);
+        setError(response.message!);
         return;
       }
       
@@ -146,8 +147,8 @@ export default function Test() {
         </div>
       )}
       
-      <CampaignForm onSubmit={handleSubmit} />
-      
+      {/* <CampaignForm onSubmit={handleSubmit} /> */}
+      <CampaignManager />
       {user && <pre>{JSON.stringify(user, null, 2)}</pre>}
       {/* <ContactUploader contactListId="cm6nmhake00047aenh24edu11" /> */}
       {/* <AddContactForm contactListId="cm6nopcba00057aew9jxzsctt"  /> */}
