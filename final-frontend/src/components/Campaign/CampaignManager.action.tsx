@@ -32,7 +32,7 @@ import {
   pauseCampaign, 
   stopCampaign,
   type Campaign 
-} from "../../../actions/campaign/campaigns.actions";
+} from "@/actions/campaign/campaigns.actions";
 
 interface CampaignStats {
   totalCalls: number;
