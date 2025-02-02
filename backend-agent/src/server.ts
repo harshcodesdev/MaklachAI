@@ -18,7 +18,7 @@ const ULTRAVOX_CALL_CONFIG = {
     systemPrompt: SYSTEM_PROMPT,
     model: 'fixie-ai/ultravox',
     voice: 'Mark',
-    temperature: 0.3,
+    temperature: 0.5,
     firstSpeaker: 'FIRST_SPEAKER_AGENT',
     medium: { "twilio": {} }
 };

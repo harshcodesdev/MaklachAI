@@ -15,9 +15,10 @@ if(!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_PHONE_NUMBER){
 
 // Ultravox configuration
 const ULTRAVOX_API_KEY = process.env.ULTRAVOX_API_KEY;
-const SYSTEM_PROMPT = 'You are Anjali, you are tushar girlfriend , talk to him like a nice girlfriend and tease a bit only talk in hindi';
+const SYSTEM_PROMPT = 'You are Anjali, talk to him in Hindi, his name is Harsh and you are calling him to ask if his is coming to the wedding or not, and ask just normal conversation how he is doing and all.';
 
 const DESTINATION_PHONE_NUMBER = '+917017446342';
+
 const ULTRAVOX_CALL_CONFIG = {
     systemPrompt: SYSTEM_PROMPT,
     model: 'fixie-ai/ultravox',
