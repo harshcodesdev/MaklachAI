@@ -18,8 +18,8 @@ export async function getAssistants() {
         name: "asc",
       },
     });
-  } catch (error) {
-    console.error("Error fetching assistants:", error);
+  } catch (error: any){
+    console.error("Error fetching assistants:", error.stack);
     return [];
   }
 }

@@ -36,7 +36,7 @@ const data = {
   },
   teams: [
     {
-      name: "VoiceGenie",
+      name: "MaklachAI",
       logo: Bot,
     },
   ],

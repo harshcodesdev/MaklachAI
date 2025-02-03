@@ -51,6 +51,7 @@ import { getAssistantVoices } from "@/actions/assistant/getVoiceAssistant.action
 import { getAssistants } from "@/actions/assistant/getAssistants.action"
 import { updateAssistant } from "@/actions/assistant/updateAssistant.action"
 import { deleteAssistant } from "@/actions/assistant/deleteAssistant.action"
+import { speakFirstType } from "@prisma/client"
 
 // Updated Assistant interface to match database schema
 interface Assistant {
@@ -98,7 +99,7 @@ export default function AssistantsPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  useEffect(()=>{
+  useEffect(() => {
 
     async function fetchVoices() {
       const res = await getAssistantVoices();
@@ -175,7 +176,7 @@ export default function AssistantsPage() {
         if (result.success) {
           // Update local state with the updated assistant
           setAssistants(prev =>
-            prev.map(a => (a.id === selectedAssistant.id ? result.data : a))
+            prev.map(a => (a.id === selectedAssistant.id ? result.data as Assistant : a))
           );
           toast.success("Assistant updated successfully");
           handleCloseDialog();
@@ -200,13 +201,13 @@ export default function AssistantsPage() {
 
   const handleDelete = async (assistant: Assistant) => {
     if (!assistant?.id) return;
-    
+
     setDeletingAssistantId(assistant.id);
     try {
       const result = await deleteAssistant({
         assistantId: assistant.id
       });
-  
+
       if (result.success) {
         setAssistants(prev => prev.filter(a => a.id !== assistant.id));
         toast.success(`${assistant.name} deleted successfully`);
@@ -448,13 +449,14 @@ export default function AssistantsPage() {
             </Dialog>
           </div>
         </header>
+        {isLoading && (
+          <div className="flex min-h-[400px] items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        )}
 
         <div className="p-6">
-          {isLoading ? (
-            <div className="flex min-h-[400px] items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
+          {!isLoading && (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredAssistants.map((assistant) => (
                 <Card key={assistant.id} className="group relative overflow-hidden">
@@ -514,18 +516,18 @@ export default function AssistantsPage() {
 
                         {/* Delete Button */}
                         <Button
-  variant="outline"
-  size="sm"
-  className="px-2"
-  onClick={() => handleDelete(assistant)}
-  disabled={deletingAssistantId === assistant.id}
->
-  {deletingAssistantId === assistant.id ? (
-    <Loader2 className="h-4 w-4 animate-spin" />
-  ) : (
-    <Trash2 className="h-4 w-4 text-destructive" />
-  )}
-</Button>
+                          variant="outline"
+                          size="sm"
+                          className="px-2"
+                          onClick={() => handleDelete(assistant)}
+                          disabled={deletingAssistantId === assistant.id}
+                        >
+                          {deletingAssistantId === assistant.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          )}
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
@@ -534,7 +536,7 @@ export default function AssistantsPage() {
             </div>
           )}
 
-          {filteredAssistants.length === 0 && (
+          {!isLoading && filteredAssistants.length === 0 && (
             <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-dashed">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
                 <Bot className="h-10 w-10 text-primary" />
