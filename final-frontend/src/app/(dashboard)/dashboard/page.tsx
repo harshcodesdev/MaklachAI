@@ -1,3 +1,4 @@
+
 import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
@@ -16,8 +17,20 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Phone, Users, Clock, Activity, Plus } from "lucide-react"
+import { auth } from "@/lib/auth"
+import { motion } from "framer-motion"
 
-export default function Page() {
+export default async function Page() {
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good Morning";
+    if (hour < 18) return "Good Afternoon";
+    return "Good Evening";
+  };
+  
+
+  const session=await auth();
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -41,9 +54,22 @@ export default function Page() {
          
         </header>
 
-        <div className="flex flex-1 flex-col gap-4 p-4 md:p-6 mt-10">
+        <div className="flex flex-1 flex-col gap-4 p-4 md:p-6 mt-2">
           {/* Quick Stats */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <h1
+ 
+      className="text-5xl font-extrabold text-transparent bg-clip-text bg-primary/90 p-4"
+    >
+      {getGreeting()}{" "}
+      <span
+
+        className="text-4xl font-semibold text-gray-900 dark:text-white ml-2"
+      >
+       {session?.user!.name}
+      </span>
+    </h1>
+    
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Total Calls</CardTitle>

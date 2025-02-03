@@ -63,7 +63,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const navigationData = {
     teams: [
       {
-        name: "VoiceGenie",
+        name: "Maklack AI",
         logo: Bot,
       },
     ],
