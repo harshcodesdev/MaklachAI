@@ -73,9 +73,9 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
     setIsLoading(true)
     try {
       const result = await getContacts(resolvedParams.id)
-      if (result.success) {
-        setContacts(result.data)
-      } else {
+      if (result.success && result.data) {
+        setContacts(result.data as Contact[])
+      } else if (!result.success) {
         throw new Error(result.error)
       }
     } catch (error) {
@@ -128,7 +128,7 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
         if (result.success) {
           toast.success("Contact updated successfully")
           setContacts(prev => prev.map(contact => 
-            contact.id === editingContact.id ? result.data : contact
+            contact.id === editingContact.id ? result.data as Contact : contact
           ))
         } else {
           throw new Error(result.error)
@@ -138,14 +138,13 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
           ...formData,
           contactListId: resolvedParams.id
         })
-        if (result.success) {
+       if (result.success) {
           toast.success("Contact added successfully")
-          setContacts(prev => [...prev, result.data])
+          setContacts(prev => [...prev, result.data as Contact])
         } else {
           throw new Error(result.error)
         }
       }
-      handleCloseDialog()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Operation failed")
     } finally {

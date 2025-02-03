@@ -11,9 +11,8 @@ export async function getPhoneNumbers() {
   }
   try {
     return await db.phoneNumber.findMany({
-      select: {
-        id: true,
-        number: true,
+      where: {
+        userId: session.userId,
       },
       orderBy: {
         number: "asc",
