@@ -3,12 +3,12 @@
 import { useState, useEffect } from "react"
 import { createCampaign } from "@/actions/campaign/createCampaign.actions"
 import { AppSidebar } from "@/components/app-sidebar"
-import { 
-  Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage 
+import {
+  Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
-import { 
-  SidebarInset, SidebarProvider, SidebarTrigger 
+import {
+  SidebarInset, SidebarProvider, SidebarTrigger
 } from "@/components/ui/sidebar"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -22,41 +22,61 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Progress } from "@/components/ui/progress"
-import { 
+import {
   Card, CardContent, CardHeader
 } from "@/components/ui/card"
 import { toast } from "sonner"
-import { 
-  RefreshCw, Plus, Search, Play, Pause, Pencil
+import {
+  RefreshCw, Plus, Search, Play, Pause, Pencil, Loader2
 } from "lucide-react"
 import { getAssistants } from "@/actions/assistant/getAssistants.action"
 import { getPhoneNumbers } from "@/actions/user-phone-no/getPhoneNumbers.action"
 import { getContactLists } from "@/actions/contactList/getContactList.action"
+import {
+  fetchCampaigns,
+  startCampaign,
+  pauseCampaign,
+  stopCampaign
+} from "@/actions/campaign/campaigns.actions"
+import { updateCampaign } from "@/actions/campaign/updateCampaign.actions"
 
 interface Campaign {
   id: string
   name: string
   description?: string
   createdAt: string
-  phoneNumber: string
-  assistant: string
-  contactList: string
   status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'PAUSED'
   type: 'OUTBOUND_CALLS' | 'SMS' | 'MIXED'
-  stats: {
-    totalCalls: number
-    answeredCalls: number
-    failedCalls: number
-    totalContacts: number
-    completedContacts: number
+
+  // Phone number relation
+  numberId: string
+  number: {
+    number: string
   }
-  schedule: {
-    maxAttempts: number
-    callsPerDay: number
-    scheduleStart?: string
-    scheduleEnd?: string
-    timezone: string
+
+  // Assistant relation
+  assistantId: string
+  voiceAssistant: {
+    name: string
   }
+
+  // Contact list relation
+  contactListId: string
+  contactList: {
+    name: string
+  }
+
+  // Schedule fields
+  maxAttempts: number
+  callsPerDay: number
+  scheduleStart?: Date
+  scheduleEnd?: Date
+  timezone: string
+
+  // Stats
+  totalContacts: number
+  completedContacts: number
+  failedContacts: number
 }
 
 interface Assistant {
@@ -97,6 +117,8 @@ export default function CampaignsPage() {
   const [phoneNumbers, setPhoneNumbers] = useState<PhoneNumber[]>([])
   const [contactLists, setContactLists] = useState<ContactList[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [testMode, setTestMode] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -114,24 +136,40 @@ export default function CampaignsPage() {
     timezone: "UTC",
     type: "OUTBOUND_CALLS"
   })
+  const [filteredCampaigns, setFilteredCampaigns] = useState<Campaign[]>([])
 
   useEffect(() => {
-    const loadFormData = async () => {
+    const loadData = async () => {
       try {
-        const [assistantsData, numbersData, listsData] = await Promise.all([
+        const [campaignsData, assistantsData, numbersData, listsData] = await Promise.all([
+          fetchCampaigns(),
           getAssistants(),
           getPhoneNumbers(),
           getContactLists()
         ])
-        setAssistants(assistantsData)
-        setPhoneNumbers(numbersData)
-        setContactLists(listsData)
+        if (campaignsData.data) {
+          setCampaigns(campaignsData.data as Campaign[])
+        }
+        setAssistants(assistantsData as Assistant[])
+        setPhoneNumbers(numbersData as PhoneNumber[])
+        setContactLists(listsData as ContactList[])
       } catch (error) {
-        toast.error("Failed to load form data. Please refresh the page.")
+        toast.error("Failed to load data. Please refresh the page.")
+      } finally {
+        setIsInitialLoading(false)
       }
     }
-    loadFormData()
+    loadData()
   }, [])
+
+  useEffect(() => {
+    setFilteredCampaigns(
+      campaigns.filter(campaign =>
+        campaign.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        campaign.description?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    )
+  }, [campaigns, searchQuery])
 
   const handleCloseDialog = () => {
     setIsDialogOpen(false)
@@ -151,19 +189,34 @@ export default function CampaignsPage() {
     })
   }
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true)
+    try {
+      const result = await fetchCampaigns()
+      if (result.data) {
+        setCampaigns(result.data as Campaign[])
+        toast.success("Campaigns refreshed successfully")
+      }
+    } catch (error) {
+      toast.error("Failed to refresh campaigns")
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
+
   const handleEditCampaign = (campaign: Campaign) => {
     setSelectedCampaign(campaign)
     setFormData({
       name: campaign.name,
       description: campaign.description || "",
-      assistantId: assistants.find(a => a.name === campaign.assistant)?.id || "",
-      numberId: phoneNumbers.find(p => p.number === campaign.phoneNumber)?.id || "",
-      contactListId: contactLists.find(c => c.name === campaign.contactList)?.id || "",
-      maxAttempts: campaign.schedule.maxAttempts,
-      callsPerDay: campaign.schedule.callsPerDay,
-      scheduleStart: campaign.schedule.scheduleStart || "",
-      scheduleEnd: campaign.schedule.scheduleEnd || "",
-      timezone: campaign.schedule.timezone,
+      assistantId: campaign.assistantId,
+      numberId: campaign.numberId,
+      contactListId: campaign.contactListId,
+      maxAttempts: campaign.maxAttempts,
+      callsPerDay: campaign.callsPerDay,
+      scheduleStart: campaign.scheduleStart ? new Date(campaign.scheduleStart).toLocaleTimeString('en-US', { hour12: false }).slice(0, 5) : "",
+      scheduleEnd: campaign.scheduleEnd ? new Date(campaign.scheduleEnd).toLocaleTimeString('en-US', { hour12: false }).slice(0, 5) : "",
+      timezone: campaign.timezone,
       type: campaign.type
     })
     setIsDialogOpen(true)
@@ -175,59 +228,64 @@ export default function CampaignsPage() {
 
     try {
       const formDataToSend = new FormData(event.currentTarget)
-      
+
       const scheduleStart = formDataToSend.get('scheduleStart') as string
       const scheduleEnd = formDataToSend.get('scheduleEnd') as string
-      
+
       if (scheduleStart && scheduleEnd && scheduleStart >= scheduleEnd) {
         throw new Error('End time must be after start time')
       }
 
       if (selectedCampaign) {
         // Update existing campaign
-        setCampaigns(prev =>
-          prev.map(campaign =>
-            campaign.id === selectedCampaign.id
-              ? {
+        const result = await updateCampaign(selectedCampaign.id, formDataToSend)
+        if (result.success) {
+          setCampaigns(prev =>
+            prev.map(campaign =>
+              campaign.id === selectedCampaign.id
+                ? {
                   ...campaign,
                   ...formData,
-                  phoneNumber: phoneNumbers.find(p => p.id === formData.numberId)?.number || '',
-                  assistant: assistants.find(a => a.id === formData.assistantId)?.name || '',
-                  contactList: contactLists.find(c => c.id === formData.contactListId)?.name || '',
+                  number: { number: phoneNumbers.find(p => p.id === formData.numberId)?.number || '' },
+                  voiceAssistant: { name: assistants.find(a => a.id === formData.assistantId)?.name || '' },
+                  contactList: { name: contactLists.find(c => c.id === formData.contactListId)?.name || '' },
+                  scheduleStart: formData.scheduleStart ? new Date(formData.scheduleStart) : campaign.scheduleStart,
+                  scheduleEnd: formData.scheduleEnd ? new Date(formData.scheduleEnd) : campaign.scheduleEnd,
                 }
-              : campaign
+                : campaign
+            )
           )
-        )
-        toast.success("Campaign updated successfully!")
+          toast.success("Campaign updated successfully!")
+          handleCloseDialog()
+        } else {
+          throw new Error(result.message)
+        }
       } else {
         // Create new campaign
         const result = await createCampaign(formDataToSend)
-        
+
         if (result.success) {
           const newCampaign: Campaign = {
             id: result.campaign!.id,
             name: formData.name,
             description: formData.description,
             createdAt: new Date().toLocaleString(),
-            phoneNumber: phoneNumbers.find(p => p.id === formData.numberId)?.number || '',
-            assistant: assistants.find(a => a.id === formData.assistantId)?.name || '',
-            contactList: contactLists.find(c => c.id === formData.contactListId)?.name || '',
             status: 'PENDING',
             type: formData.type,
-            stats: {
-              totalCalls: 0,
-              answeredCalls: 0,
-              failedCalls: 0,
-              totalContacts: contactLists.find(c => c.id === formData.contactListId)?._count.contacts || 0,
-              completedContacts: 0
-            },
-            schedule: {
-              maxAttempts: formData.maxAttempts,
-              callsPerDay: formData.callsPerDay,
-              scheduleStart: formData.scheduleStart,
-              scheduleEnd: formData.scheduleEnd,
-              timezone: formData.timezone
-            }
+            numberId: phoneNumbers.find(p => p.id === formData.numberId)?.id || '',
+            assistantId: assistants.find(a => a.id === formData.assistantId)?.id || '',
+            contactListId: contactLists.find(c => c.id === formData.contactListId)?.id || '',
+            number: { number: phoneNumbers.find(p => p.id === formData.numberId)?.number || '' },
+            voiceAssistant: { name: assistants.find(a => a.id === formData.assistantId)?.name || '' },
+            contactList: { name: contactLists.find(c => c.id === formData.contactListId)?.name || '' },
+            maxAttempts: formData.maxAttempts,
+            callsPerDay: formData.callsPerDay,
+            scheduleStart: formData.scheduleStart ? new Date(formData.scheduleStart) : undefined,
+            scheduleEnd: formData.scheduleEnd ? new Date(formData.scheduleEnd) : undefined,
+            timezone: formData.timezone,
+            totalContacts: contactLists.find(c => c.id === formData.contactListId)?._count.contacts || 0,
+            completedContacts: 0,
+            failedContacts: 0
           }
           setCampaigns(prev => [newCampaign, ...prev])
           toast.success("Campaign created successfully!")
@@ -235,13 +293,111 @@ export default function CampaignsPage() {
           toast.error(result.message || "Failed to create campaign")
         }
       }
-
-      handleCloseDialog()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Operation failed")
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleStartCampaign = async (id: string) => {
+    try {
+      const result = await startCampaign(id)
+      if (result.success) {
+        setCampaigns(prev =>
+          prev.map(campaign =>
+            campaign.id === id
+              ? { ...campaign, status: 'RUNNING' }
+              : campaign
+          )
+        )
+        toast.success("Campaign started successfully")
+      } else {
+        throw new Error(result.error)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to start campaign")
+    }
+  }
+
+  const handlePauseCampaign = async (id: string) => {
+    try {
+      const result = await pauseCampaign(id)
+      if (result.success) {
+        setCampaigns(prev =>
+          prev.map(campaign =>
+            campaign.id === id
+              ? { ...campaign, status: 'PAUSED' }
+              : campaign
+          )
+        )
+        toast.success("Campaign paused successfully")
+      } else {
+        throw new Error(result.error)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to pause campaign")
+    }
+  }
+
+  const renderCampaignControls = (campaign: Campaign) => (
+    <div className="flex items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handleEditCampaign(campaign)}
+      >
+        <Pencil className="w-4 h-4 mr-2" />
+        Edit
+      </Button>
+      {campaign.status === 'PENDING' || campaign.status === 'PAUSED' ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleStartCampaign(campaign.id)}
+        >
+          <Play className="w-4 h-4 mr-2" />
+          START
+        </Button>
+      ) : campaign.status === 'RUNNING' && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handlePauseCampaign(campaign.id)}
+        >
+          <Pause className="w-4 h-4 mr-2" />
+          PAUSE
+        </Button>
+      )}
+    </div>
+  )
+
+  if (isInitialLoading) {
+    return (
+
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="flex flex-col h-screen">
+            <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 px-4 md:px-6">
+              <SidebarTrigger className="-ml-1" />
+              <Separator orientation="vertical" className="mr-2 h-4" />
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>Campaigns</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            </header>
+
+            <div className="flex items-center justify-center h-screen">
+              <Loader2 className="w-8 h-8 animate-spin" />
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    )
   }
 
   return (
@@ -264,7 +420,6 @@ export default function CampaignsPage() {
           <main className="flex-1 overflow-y-auto">
             {campaigns.length === 0 ? (
               <div className="flex flex-col items-center justify-center min-h-[80vh]">
-                {/* Empty state remains the same */}
                 <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mb-6">
                   <img src="/api/placeholder/80/80" alt="Logo" className="w-12 h-12" />
                 </div>
@@ -286,17 +441,22 @@ export default function CampaignsPage() {
               <div className="p-4 md:p-6 space-y-4">
                 <div className="flex flex-col md:flex-row justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2">
+                    {/* <div className="flex items-center gap-2">
                       <Switch
                         id="test-mode"
                         checked={testMode}
                         onCheckedChange={setTestMode}
                       />
                       <Label htmlFor="test-mode">Test Mode</Label>
-                    </div>
-                    <Button variant="outline" size="sm">
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      REFRESH
+                    </div> */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRefresh}
+                      disabled={isRefreshing}
+                    >
+                      <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                      {isRefreshing ? 'Refreshing...' : 'Refresh'}
                     </Button>
                   </div>
                   <div className="flex items-center gap-4">
@@ -319,132 +479,111 @@ export default function CampaignsPage() {
                   </div>
                 </div>
 
-          <div className="grid gap-4">
-  {campaigns.map((campaign) => (
-    <Card key={campaign.id} className="overflow-hidden">
-      <CardHeader className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="font-semibold">{campaign.name}</h3>
-              <span className={`px-2 py-0.5 rounded-full text-xs ${
-                campaign.status === 'RUNNING' ? 'bg-green-100 text-green-800' :
-                campaign.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                campaign.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800' :
-                campaign.status === 'FAILED' ? 'bg-red-100 text-red-800' :
-                'bg-gray-100 text-gray-800'
-              }`}>
-                {campaign.status}
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Created {campaign.createdAt} • {campaign.type}
-            </p>
-            {campaign.description && (
-              <p className="text-sm text-muted-foreground">{campaign.description}</p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="sm"
-              onClick={() => handleEditCampaign(campaign)}
-            >
-              <Pencil className="w-4 h-4 mr-2" />
-              Edit
-            </Button>
-            {campaign.status === 'PENDING' && (
-              <Button variant="outline" size="sm">
-                <Play className="w-4 h-4 mr-2" />
-                START
-              </Button>
-            )}
-            {campaign.status === 'RUNNING' && (
-              <Button variant="outline" size="sm">
-                <Pause className="w-4 h-4 mr-2" />
-                PAUSE
-              </Button>
-            )}
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4 pt-0">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-4">
-            <div>
-              <Label className="text-sm text-muted-foreground">Phone Number</Label>
-              <p className="text-sm font-medium">{campaign.phoneNumber}</p>
-            </div>
-            <div>
-              <Label className="text-sm text-muted-foreground">Voice Assistant</Label>
-              <p className="text-sm font-medium">{campaign.assistant}</p>
-            </div>
-            <div>
-              <Label className="text-sm text-muted-foreground">Contact List</Label>
-              <p className="text-sm font-medium">{campaign.contactList}</p>
-            </div>
-          </div>
+                <div className="grid gap-4">
+                  {filteredCampaigns.map((campaign) => (
+                    <Card key={campaign.id} className="overflow-hidden">
+                      <CardHeader className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-semibold">{campaign.name}</h3>
+                              <span className={`px-2 py-0.5 rounded-full text-xs ${campaign.status === 'RUNNING' ? 'bg-green-100 text-green-800' :
+                                  campaign.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
+                                    campaign.status === 'COMPLETED' ? 'bg-blue-100 text-blue-800' :
+                                      campaign.status === 'FAILED' ? 'bg-red-100 text-red-800' :
+                                        'bg-gray-100 text-gray-800'
+                                }`}>
+                                {campaign.status}
+                              </span>
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              Created {campaign.createdAt} • {campaign.type}
+                            </p>
+                            {campaign.description && (
+                              <p className="text-sm text-muted-foreground">{campaign.description}</p>
+                            )}
+                          </div>
+                          {renderCampaignControls(campaign)}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-4 pt-0">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          <div className="space-y-4">
+                            <div>
+                              <Label className="text-sm text-muted-foreground">Phone Number</Label>
+                              <p className="text-sm font-medium">{campaign.number.number}</p>
+                            </div>
+                            <div>
+                              <Label className="text-sm text-muted-foreground">Voice Assistant</Label>
+                              <p className="text-sm font-medium">{campaign.voiceAssistant.name}</p>
+                            </div>
+                            <div>
+                              <Label className="text-sm text-muted-foreground">Contact List</Label>
+                              <p className="text-sm font-medium">{campaign.contactList.name}</p>
+                            </div>
+                          </div>
 
-          <div className="space-y-4">
-            <div>
-              <Label className="text-sm text-muted-foreground">Schedule</Label>
-              <div className="text-sm">
-                <p>Max Attempts: {campaign.schedule.maxAttempts}</p>
-                <p>Calls Per Day: {campaign.schedule.callsPerDay}</p>
-                {campaign.schedule.scheduleStart && (
-                  <p>Time: {campaign.schedule.scheduleStart} - {campaign.schedule.scheduleEnd}</p>
-                )}
-                <p>Timezone: {campaign.schedule.timezone}</p>
-              </div>
-            </div>
-          </div>
+                          <div className="space-y-4">
+                            <div>
+                              <Label className="text-sm text-muted-foreground">Schedule</Label>
+                              <div className="text-sm">
+                                <p>Max Attempts: {campaign.maxAttempts}</p>
+                                <p>Calls Per Day: {campaign.callsPerDay}</p>
+                                {campaign.scheduleStart && (
+                                  <p>Time: {new Date(campaign.scheduleStart).toLocaleTimeString()} - {campaign.scheduleEnd ? new Date(campaign.scheduleEnd).toLocaleTimeString() : 'N/A'}</p>
+                                )}
+                                <p>Timezone: {campaign.timezone}</p>
+                              </div>
+                            </div>
+                          </div>
 
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <Label className="text-sm text-muted-foreground">Progress</Label>
-              <span className="text-sm font-medium">
-                {campaign.stats.completedContacts}/{campaign.stats.totalContacts}
-              </span>
-            </div>
-            <Progress 
-              value={(campaign.stats.completedContacts / campaign.stats.totalContacts) * 100} 
-              className="h-2"
-            />
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              <div className="text-center">
-                <div className="text-lg font-semibold">{campaign.stats.totalCalls}</div>
-                <Label className="text-xs text-muted-foreground">Total Calls</Label>
-              </div>
-              <div className="text-center">
-                <div className="text-lg font-semibold text-green-600">
-                  {campaign.stats.answeredCalls}
+                          <div className="space-y-2">
+                            <div className="flex justify-between">
+                              <Label className="text-sm text-muted-foreground">Progress</Label>
+                              <span className="text-sm font-medium">
+                                {campaign.completedContacts}/{campaign.totalContacts}
+                              </span>
+                            </div>
+                            <Progress
+                              value={(campaign.completedContacts / campaign.totalContacts) * 100}
+                              className="h-2"
+                            />
+                            <div className="grid grid-cols-3 gap-2 mt-4">
+                              <div className="text-center">
+                                <div className="text-lg font-semibold">{campaign.totalContacts}</div>
+                                <Label className="text-xs text-muted-foreground">Total Contacts</Label>
+                              </div>
+                              <div className="text-center">
+                                <div className="text-lg font-semibold text-green-600">
+                                  {campaign.completedContacts}
+                                </div>
+                                <Label className="text-xs text-muted-foreground">Completed</Label>
+                              </div>
+                              <div className="text-center">
+                                <div className="text-lg font-semibold text-red-600">
+                                  {campaign.failedContacts}
+                                </div>
+                                <Label className="text-xs text-muted-foreground">Failed</Label>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
-                <Label className="text-xs text-muted-foreground">Answered</Label>
-              </div>
-              <div className="text-center">
-                <div className="text-lg font-semibold text-red-600">
-                  {campaign.stats.failedCalls}
-                </div>
-                <Label className="text-xs text-muted-foreground">Failed</Label>
-              </div>
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  ))}
-</div>
               </div>
             )}
           </main>
         </div>
 
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
-                        <DialogHeader>
-                        <DialogTitle>
-  {selectedCampaign ? "Edit Campaign" : "Create Campaign"}
-</DialogTitle>            </DialogHeader>
+          <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                {selectedCampaign ? "Edit Campaign" : "Create Campaign"}
+              </DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid gap-4 py-4">
                 <div className="grid gap-2">
@@ -453,6 +592,8 @@ export default function CampaignsPage() {
                     id="name"
                     name="name"
                     placeholder="Enter campaign name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
                   />
                 </div>
@@ -463,6 +604,8 @@ export default function CampaignsPage() {
                     id="description"
                     name="description"
                     placeholder="Enter campaign description"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   />
                 </div>
 
@@ -526,7 +669,7 @@ export default function CampaignsPage() {
                       defaultValue="3"
                     />
                   </div>
-                  
+
                   <div className="grid gap-2">
                     <Label htmlFor="callsPerDay">Calls Per Day</Label>
                     <Input
@@ -549,7 +692,7 @@ export default function CampaignsPage() {
                       type="time"
                     />
                   </div>
-                  
+
                   <div className="grid gap-2">
                     <Label htmlFor="scheduleEnd">Schedule End</Label>
                     <Input
@@ -592,17 +735,23 @@ export default function CampaignsPage() {
               </div>
 
               <div className="flex justify-end gap-3">
-                <Button 
-                  variant="outline" 
-                  type="button" 
-                  onClick={() => setIsDialogOpen(false)}
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={handleCloseDialog}
                 >
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isLoading}>
-  {isLoading ? (selectedCampaign ? "Updating..." : "Creating...") : 
-   selectedCampaign ? "Update Campaign" : "Create Campaign"}
-</Button>
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      {selectedCampaign ? "Updating..." : "Creating..."}
+                    </>
+                  ) : (
+                    selectedCampaign ? "Update Campaign" : "Create Campaign"
+                  )}
+                </Button>
               </div>
             </form>
           </DialogContent>

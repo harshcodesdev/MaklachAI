@@ -20,20 +20,34 @@ export async function fetchCampaigns(): Promise<{
 }> {
   try {
     const campaigns = await db.campaign.findMany({
-      select: {
-        id: true,
-        name: true,
-        status: true,
-        totalContacts: true,
-        completedContacts: true,
-        failedContacts: true,
+      include: {
+        number: {
+          select: {
+            number: true,
+          },
+        },
+        voiceAssistant: {
+          select: {
+            name: true,
+          },
+        },
+        contactList: {
+          select: {
+            name: true,
+          },
+        },
       },
       orderBy: {
-        createdAt: 'desc'
-      }
+        createdAt: 'desc',
+      },
     });
 
-    return { data: campaigns };
+    return { 
+      data: campaigns.map(campaign => ({
+        ...campaign,
+        createdAt: campaign.createdAt.toLocaleString(),
+      })),
+    };
   } catch (error) {
     console.error("Error fetching campaigns:", error);
     return { error: "Failed to fetch campaigns" };
