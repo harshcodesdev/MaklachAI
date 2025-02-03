@@ -37,7 +37,7 @@ export function NavProjects({
   const { isMobile } = useSidebar()
 
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden mt-24">
+    <SidebarGroup className="group-data-[collapsible=icon]:hidden mt-10">
       <SidebarMenu>
         {projects.map((item) => (
           <SidebarMenuItem key={item.name}>
