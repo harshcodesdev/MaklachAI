@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
@@ -30,13 +30,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Search, ChevronRight, ArrowLeft, ArrowRight } from "lucide-react"
-import { format } from "date-fns"
+import { format, subDays } from "date-fns"
 import { useRouter } from "next/navigation"
+import { listCallHistory } from "@/actions/call-history/listCallHistory.action"
+import { toast } from "sonner"
 
 interface CallHistory {
   id: string
@@ -54,45 +54,52 @@ interface CallHistory {
 
 export default function CallHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'))
   const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'))
-  const [rowsPerPage, setRowsPerPage] = useState("10")
-
-
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [callHistory, setCallHistory] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const router = useRouter()
-  // Sample data - replace with real data from your API
-  const callHistory: CallHistory[] = [
-    {
-      id: 'wjkhe',
-      assistantName: "Jessica",
-      campaignName: "demo",
-      customerName: "Harsh Deep",
-      phoneNumber: "917017446342",
-      status: "ENDED",
-      callAnswered: "NO",
-      callDuration: "0 min 0 secs",
-      voicemailDetected: false,
-      customSMSInvoked: false,
-      date: "February 02, 03:34 pm"
-    },
-    {
-      id: '2nd',
-      assistantName: "Jessica",
-      campaignName: "demo",
-      customerName: "Harsh Deep",
-      phoneNumber: "917017446342",
-      status: "ENDED",
-      callAnswered: "YES",
-      callDuration: "1 min 51 secs",
-      voicemailDetected: false,
-      customSMSInvoked: false,
-      date: "February 01, 11:38 pm"
+
+  const fetchCallHistory = async () => {
+    setIsLoading(true)
+    try {
+      const result = await listCallHistory({
+        searchTerm,
+        startDate,
+        endDate,
+        page: currentPage,
+        limit: rowsPerPage
+      })
+
+      if (result.success) {
+        setCallHistory(result.data.calls)
+        setTotalPages(result.data.pages)
+      } else {
+        toast.error(result.error || "Failed to load call history")
+      }
+    } catch (error) {
+      toast.error("Error loading call history")
+    } finally {
+      setIsLoading(false)
     }
-  ]
+  }
+
+  useEffect(() => {
+    fetchCallHistory()
+  }, [searchTerm, startDate, endDate, currentPage, rowsPerPage])
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage)
+    }
+  }
 
   return (
     <SidebarProvider>
-      <AppSidebar /> 
+      <AppSidebar />
       <SidebarInset>
         <div className="flex flex-col h-screen">
           <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/95">
@@ -144,112 +151,121 @@ export default function CallHistoryPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Assistant Name</TableHead>
-                    <TableHead>Campaign Name</TableHead>
-                    <TableHead>Customer Name</TableHead>
-                    <TableHead>Phone Number</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Call Answered</TableHead>
-                    <TableHead>Call Duration</TableHead>
-                    <TableHead>Voicemail Detected</TableHead>
-                    <TableHead>Custom SMS Invoked</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Explore More</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {callHistory.map((call, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{call.assistantName}</TableCell>
-                      <TableCell>{call.campaignName}</TableCell>
-                      <TableCell className="text-blue-500">{call.customerName}</TableCell>
-                      <TableCell>{call.phoneNumber}</TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${call.status === 'ENDED' ? 'bg-green-100 text-green-800' :
-                            call.status === 'ACTIVE' ? 'bg-blue-100 text-blue-800' :
+            {isLoading ? (
+              <div className="flex justify-center items-center h-64">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-lg border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Assistant Name</TableHead>
+                        <TableHead>Campaign Name</TableHead>
+                        <TableHead>Customer Name</TableHead>
+                        <TableHead>Phone Number</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Call Answered</TableHead>
+                        <TableHead>Call Duration</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Explore More</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {callHistory.map((call, index) => (
+                        <TableRow key={call.id || index}>
+                          <TableCell>{call.assistantName}</TableCell>
+                          <TableCell>{call.campaignName}</TableCell>
+                          <TableCell className="text-blue-500">{call.customerName}</TableCell>
+                          <TableCell>{call.phoneNumber}</TableCell>
+                          <TableCell>
+                            <span className={`px-2 py-1 rounded-full text-xs ${
+                              call.status === 'ENDED' ? 'bg-green-100 text-green-800' :
+                              call.status === 'ACTIVE' ? 'bg-blue-100 text-blue-800' :
                               'bg-red-100 text-red-800'
-                          }`}>
-                          {call.status}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${call.callAnswered === 'YES' ? 'bg-green-100 text-green-800' :
-                            'bg-orange-100 text-orange-800'
-                          }`}>
-                          {call.callAnswered}
-                        </span>
-                      </TableCell>
-                      <TableCell>{call.callDuration}</TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${call.voicemailDetected ? 'bg-green-100 text-green-800' :
-                            'bg-orange-100 text-orange-800'
-                          }`}>
-                          {call.voicemailDetected ? 'True' : 'False'}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${call.customSMSInvoked ? 'bg-green-100 text-green-800' :
-                            'bg-orange-100 text-orange-800'
-                          }`}>
-                          {call.customSMSInvoked ? 'True' : 'False'}
-                        </span>
-                      </TableCell>
-                      <TableCell>{call.date}</TableCell>
-                      <TableCell>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => router.push(`/call-history/${call.id}`)}
-                                className="hover:bg-primary/10"
-                              >
-                                <ChevronRight className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>View call details</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground ">Rows per page:</span>
-                <select
-                  value={rowsPerPage}
-                  onChange={(e) => setRowsPerPage(e.target.value)}
-                  className="border rounded-md px-2 py-1 bg-primary/20"
-                >
-                  <option value="10">10</option>
-                  <option value="20">20</option>
-                  <option value="50">50</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <span className="text-sm text-muted-foreground">1-2 of 2</span>
-                <div className="flex gap-1">
-                  <Button variant="outline" size="icon" disabled>
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="icon" disabled>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
+                            }`}>
+                              {call.status}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <span className={`px-2 py-1 rounded-full text-xs ${
+                              call.callAnswered === 'YES' ? 'bg-green-100 text-green-800' :
+                              'bg-orange-100 text-orange-800'
+                            }`}>
+                              {call.callAnswered}
+                            </span>
+                          </TableCell>
+                          <TableCell>{call.callDuration}</TableCell>
+                          <TableCell>{call.date}</TableCell>
+                          <TableCell>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => router.push(`/call-history/${call.id}`)}
+                                    className="hover:bg-primary/10"
+                                  >
+                                    <ChevronRight className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>View call details</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
-              </div>
-            </div>
+
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Rows per page:</span>
+                    <select
+                      value={rowsPerPage}
+                      onChange={(e) => {
+                        setRowsPerPage(Number(e.target.value))
+                        setCurrentPage(1)
+                      }}
+                      className="border rounded-md px-2 py-1 bg-primary/20"
+                    >
+                      <option value="10">10</option>
+                      <option value="20">20</option>
+                      <option value="50">50</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-muted-foreground">
+                      {`${((currentPage - 1) * rowsPerPage) + 1}-${Math.min(currentPage * rowsPerPage, callHistory.length)} of ${callHistory.length}`}
+                    </span>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                      >
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </SidebarInset>

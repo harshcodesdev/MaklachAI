@@ -77,6 +77,9 @@ interface Campaign {
   totalContacts: number
   completedContacts: number
   failedContacts: number
+
+  // New fields
+  isLoading?: boolean
 }
 
 interface Assistant {
@@ -302,23 +305,38 @@ export default function CampaignsPage() {
 
   const handleStartCampaign = async (id: string) => {
     try {
-      const result = await startCampaign(id)
+      setCampaigns(prev =>
+        prev.map(campaign =>
+          campaign.id === id
+            ? { ...campaign, isLoading: true }
+            : campaign
+        )
+      );
+
+      const result = await startCampaign(id);
       if (result.success) {
         setCampaigns(prev =>
           prev.map(campaign =>
             campaign.id === id
-              ? { ...campaign, status: 'RUNNING' }
+              ? { ...campaign, status: 'RUNNING', isLoading: false }
               : campaign
           )
-        )
-        toast.success("Campaign started successfully")
+        );
+        toast.success("Campaign started successfully");
       } else {
-        throw new Error(result.error)
+        throw new Error(result.error);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to start campaign")
+      setCampaigns(prev =>
+        prev.map(campaign =>
+          campaign.id === id
+            ? { ...campaign, isLoading: false }
+            : campaign
+        )
+      );
+      toast.error(error instanceof Error ? error.message : "Failed to start campaign");
     }
-  }
+  };
 
   const handlePauseCampaign = async (id: string) => {
     try {
@@ -346,6 +364,7 @@ export default function CampaignsPage() {
         variant="outline"
         size="sm"
         onClick={() => handleEditCampaign(campaign)}
+        disabled={campaign.isLoading || campaign.status === 'RUNNING'}
       >
         <Pencil className="w-4 h-4 mr-2" />
         Edit
@@ -355,18 +374,38 @@ export default function CampaignsPage() {
           variant="outline"
           size="sm"
           onClick={() => handleStartCampaign(campaign.id)}
+          disabled={campaign.isLoading}
         >
-          <Play className="w-4 h-4 mr-2" />
-          START
+          {campaign.isLoading ? (
+            <div className="flex items-center">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2" />
+              Starting...
+            </div>
+          ) : (
+            <>
+              <Play className="w-4 h-4 mr-2" />
+              START
+            </>
+          )}
         </Button>
       ) : campaign.status === 'RUNNING' && (
         <Button
           variant="outline"
           size="sm"
           onClick={() => handlePauseCampaign(campaign.id)}
+          disabled={campaign.isLoading}
         >
-          <Pause className="w-4 h-4 mr-2" />
-          PAUSE
+          {campaign.isLoading ? (
+            <div className="flex items-center">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2" />
+              Pausing...
+            </div>
+          ) : (
+            <>
+              <Pause className="w-4 h-4 mr-2" />
+              PAUSE
+            </>
+          )}
         </Button>
       )}
     </div>

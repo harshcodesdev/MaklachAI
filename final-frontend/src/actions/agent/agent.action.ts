@@ -4,30 +4,82 @@ import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 import twilio from "twilio";
 import https from "https";
-import { CampaignStatus } from "@prisma/client";
+import { CampaignStatus, CampaignType } from "@prisma/client";
 
 const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
 // Helper function to create Ultravox call
-async function createUltravoxCall(config: any) {
-  return new Promise((resolve, reject) => {
-    const request = https.request(ULTRAVOX_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-API-Key": process.env.ULTRAVOX_API_KEY!,
-      },
+async function createUltravoxCall(assistant: any) {
+  const config = {
+    systemPrompt: assistant.systemPrompt,
+    model: assistant.model,
+    voice: assistant.voice,
+    temperature: assistant.temprature,
+    firstSpeaker: assistant.speakFirst === 'AGENT' ? "FIRST_SPEAKER_AGENT" : "FIRST_SPEAKER_USER",
+    medium: { "twilio": {} }
+  };
+
+  console.log("Ultravox config:", config);
+
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const request = https.request(ULTRAVOX_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": process.env.ULTRAVOX_API_KEY!
+        }
+      });
+
+      request.on("response", (response) => {
+        let data = "";
+        response.on("data", chunk => data += chunk);
+        response.on("end", () => {
+          try {
+            const parsedData = JSON.parse(data);
+            console.log("Ultravox response:", parsedData);
+            
+            // Check for subscription limit error
+            if (parsedData.detail?.includes('subscription')) {
+              reject(new Error("Ultravox subscription limit reached"));
+            }
+            
+            resolve(parsedData);
+          } catch (e) {
+            console.error("Failed to parse Ultravox response:", data);
+            reject(new Error("Failed to parse Ultravox response"));
+          }
+        });
+      });
+
+      request.on("error", (error) => {
+        console.error("Ultravox request error:", error);
+        reject(error);
+      });
+
+      request.write(JSON.stringify(config));
+      request.end();
     });
 
-    let data = "";
-    request.on("response", (response) => {
-      response.on("data", (chunk) => (data += chunk));
-      response.on("end", () => resolve(JSON.parse(data)));
-    });
-    request.on("error", reject);
-    request.write(JSON.stringify(config));
-    request.end();
-  });
+    // Check if response has the expected structure
+    if (!response || typeof response !== 'object') {
+      console.error("Invalid Ultravox response structure:", response);
+      throw new Error("Invalid Ultravox response structure");
+    }
+
+    // Extract the join URL from the response based on actual structure
+    const joinUrl = response.medium?.twilio?.joinUrl || response.joinUrl;
+    
+    if (!joinUrl) {
+      console.error("No join URL in response:", response);
+      throw new Error("No join URL in Ultravox response");
+    }
+
+    return { joinUrl };
+  } catch (error) {
+    console.error("Ultravox call creation error:", error);
+    throw error;
+  }
 }
 
 // Helper function to log campaign events
@@ -43,23 +95,29 @@ async function logCampaignEvent(campaignId: string, message: string, level: stri
 
 export async function startCampaign(campaignId: string) {
   try {
-    // Fetch campaign and related data
     const campaign = await db.campaign.findUnique({
       where: { id: campaignId },
       include: {
         voiceAssistant: true,
-        number: true,
         contactList: {
           include: {
-            contacts: true,
-          },
+            contacts: true
+          }
         },
-      },
+        number: true // Include the campaign's phone number
+      }
     });
 
-    if (!campaign) throw new Error("Campaign not found");
+    if (!campaign || !campaign.number) {
+      throw new Error("Campaign or phone number not found");
+    }
 
-    // Update campaign status
+    // Initialize Twilio client with the campaign's phone number credentials
+    const client = twilio(
+      campaign.number.accountSid,
+      campaign.number.authToken
+    );
+
     await db.campaign.update({
       where: { id: campaignId },
       data: {
@@ -69,81 +127,113 @@ export async function startCampaign(campaignId: string) {
       },
     });
 
-    // Initialize Twilio client with phone number credentials
-    const twilioClient = twilio(campaign.number.sid, campaign.number.authToken);
+    let successfulCalls = 0;
+    let failedCalls = 0;
 
-    // Process each contact
     for (const contact of campaign.contactList.contacts) {
-      // Check campaign status before each call
-      const currentStatus = await db.campaign.findUnique({
-        where: { id: campaignId },
-        select: { status: true },
-      });
-
-      if (currentStatus?.status !== CampaignStatus.RUNNING) break;
-
-      // Configure Ultravox call
-      const ultravoxConfig = {
-        systemPrompt: campaign.voiceAssistant.systemPrompt,
-        model: campaign.voiceAssistant.model,
-        voice: campaign.voiceAssistant.voice,
-        temperature: campaign.voiceAssistant.temprature,
-        firstSpeaker: campaign.voiceAssistant.speakFirst === "AGENT" ? "FIRST_SPEAKER_AI" : "FIRST_SPEAKER_USER",
-        medium: { twilio: {} },
-      };
-
       try {
-        // Create Ultravox call
-        const { joinUrl } = (await createUltravoxCall(ultravoxConfig)) as { joinUrl: string };
-
-        // Initiate Twilio call
-        const call = await twilioClient.calls.create({
-          twiml: `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${joinUrl}"/></Connect></Response>`,
-          to: contact.phoneNumber,
-          from: campaign.number.number,
+        const currentStatus = await db.campaign.findUnique({
+          where: { id: campaignId },
+          select: { status: true },
         });
 
-        // Log call history
+        if (currentStatus?.status !== CampaignStatus.RUNNING) {
+          console.log("Campaign stopped or paused");
+          break;
+        }
+
+        console.log(`Attempting to call ${contact.phoneNumber}`);
+        const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
+        
+        const call = await client.calls.create({
+          twiml: `<Response><Connect><Stream url="${ultravoxResponse.joinUrl}"/></Connect></Response>`,
+          to: contact.phoneNumber,
+          from: campaign.number.number,
+          statusCallback: `${process.env.NEXT_PUBLIC_APP_URL}/api/twilio/status-callback`,
+          statusCallbackEvent: ['completed'],
+          statusCallbackMethod: 'POST'
+        });
+
+        console.log(`Created call with SID: ${call.sid}`);
+
         await db.callHistory.create({
           data: {
             assistantName: campaign.voiceAssistant.name,
             campaignName: campaign.name,
-            customerName: contact.name || undefined,
+            customerName: contact.name || "",
             customerNumber: contact.phoneNumber,
             callStartedAt: new Date(),
-          },
+            callSid: call.sid,
+            callAnswered: false,
+            transcript: "",
+            callSummary: "",
+            callDuration: 0
+          }
         });
 
-        // Log success
-        await logCampaignEvent(campaignId, `Successfully initiated call to ${contact.phoneNumber}`);
+        successfulCalls++;
+        await new Promise(resolve => setTimeout(resolve, 5000));
+
       } catch (error) {
-        await logCampaignEvent(
-          campaignId,
-          `Failed to call ${contact.phoneNumber}: ${error instanceof Error ? error.message : "Unknown error"}`,
-          "ERROR"
-        );
+        console.error(`Error calling ${contact.phoneNumber}:`, error);
+        failedCalls++;
+        
+        if (error.message.includes('subscription')) {
+          // Update campaign status to failed if subscription limit is reached
+          await db.campaign.update({
+            where: { id: campaignId },
+            data: {
+              status: CampaignStatus.FAILED,
+              endDate: new Date(),
+              completedContacts: successfulCalls,
+              failedContacts: failedCalls
+            },
+          });
+          throw new Error("Campaign stopped: Ultravox subscription limit reached");
+        }
+
+        // Log the error but continue with next contact
+        await db.campaignLog.create({
+          data: {
+            campaignId,
+            message: `Failed to call ${contact.phoneNumber}: ${error.message}`,
+            level: "ERROR"
+          }
+        });
       }
     }
 
-    // Update campaign completion
+    // Update campaign with final stats
     await db.campaign.update({
       where: { id: campaignId },
       data: {
         status: CampaignStatus.COMPLETED,
         endDate: new Date(),
+        completedContacts: successfulCalls,
+        failedContacts: failedCalls
       },
     });
 
+    console.log(`Campaign completed. Success: ${successfulCalls}, Failed: ${failedCalls}`);
     revalidatePath("/campaigns");
     return { success: true };
+
   } catch (error) {
-    console.error("Error starting campaign:", error);
-    await logCampaignEvent(
-      campaignId,
-      `Campaign failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-      "ERROR"
-    );
-    throw error;
+    console.error("Campaign error:", error);
+    
+    // Update campaign status to failed
+    await db.campaign.update({
+      where: { id: campaignId },
+      data: {
+        status: CampaignStatus.FAILED,
+        endDate: new Date(),
+      },
+    });
+
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : "Campaign failed" 
+    };
   }
 }
 
