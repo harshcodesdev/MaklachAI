@@ -18,7 +18,6 @@ export async function getAssistantVoices() {
 
         const res = await fetch('https://api.ultravox.ai/api/voices', options)
         const data = await res.json()
-
         return data;
     } catch (error) {
         console.error("Error fetching assistants:", error);

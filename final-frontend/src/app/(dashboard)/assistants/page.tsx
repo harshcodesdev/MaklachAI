@@ -47,13 +47,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Plus, Bot, Trash2, Settings, MessageSquare, Search, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { getAssistantVoices } from "@/actions/assistant/getVoiceAssistant.action"
+import { getAssistantVoices } from "@/actions/agent/getVoiceAssistant.action"
 import { getAssistants } from "@/actions/assistant/getAssistants.action"
 import { updateAssistant } from "@/actions/assistant/updateAssistant.action"
 import { deleteAssistant } from "@/actions/assistant/deleteAssistant.action"
 import { speakFirstType } from "@prisma/client"
 import { createAssistant } from "@/actions/assistant/createAssistant.action"
-
+import { createCall } from "@/actions/agent/createCall.action"
+import { Voices, availableModels, availableLanguages } from "@/lib/constants"
 // Updated Assistant interface to match database schema
 interface Assistant {
   id: string
@@ -73,22 +74,7 @@ interface Assistant {
 }
 
 // This would come from your API/environment variables
-const Voices = [
-  { id: "Mark", name: "Mark (Male)" },
-  { id: "Anjali-Hindi", name: "Anna (Female)" },
-]
 
-const availableLanguages = [
-  { id: "english", name: "English" },
-  { id: "spanish", name: "Spanish" },
-  { id: "french", name: "French" },
-  { id: "german", name: "German" },
-]
-
-const availableModels = [
-  { id: "gpt-4", name: "GPT-4 (Recommended)" },
-  { id: "gpt-3.5", name: "GPT-3.5 Turbo" },
-]
 
 export default function AssistantsPage() {
   const [assistants, setAssistants] = useState<Assistant[]>([])
@@ -96,9 +82,9 @@ export default function AssistantsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [formData, setFormData] = useState<Partial<Assistant>>({
-    voice: "mark",
-    language: "english",
-    model: "gpt-4",
+    voice: "Mark",
+    language: "English",
+    model: "fixie-ai/ultravox",
     maxCallDuration: 180,
     speakFirst: 'AGENT',
     temprature: 0.3
@@ -111,6 +97,11 @@ export default function AssistantsPage() {
   const [deletingAssistantId, setDeletingAssistantId] = useState<string | null>(null);
 
   const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
+
+  const [isCallDialogOpen, setIsCallDialogOpen] = useState(false)
+  const [selectedAssistantForCall, setSelectedAssistantForCall] = useState<Assistant | null>(null)
+  const [phoneNumber, setPhoneNumber] = useState("")
+  const [isCallLoading, setIsCallLoading] = useState(false)
 
   useEffect(() => {
 
@@ -128,7 +119,7 @@ export default function AssistantsPage() {
         const res = await getAssistants();
         console.log(res);
         if (Array.isArray(res)) {
-          setAssistants(res);
+          setAssistants(res as Assistant[]);
         } else {
           toast.error("Failed to load assistants");
         }
@@ -202,9 +193,8 @@ export default function AssistantsPage() {
           temprature: formData.temprature,
           maxCallDuration: formData.maxCallDuration,
         });
-
         if (result.success) {
-          setAssistants(prev => [...prev, result.data]);
+          setAssistants(prev => [...prev, result.data as Assistant]);
           toast.success("Assistant created successfully");
         } else {
           throw new Error(result.error);
@@ -280,6 +270,32 @@ export default function AssistantsPage() {
       assistant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       assistant.goal?.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  const handleInitiateCall = async () => {
+    setIsCallLoading(true);
+    try {
+      if (!selectedAssistantForCall) {
+        throw new Error("No assistant selected");
+      }
+
+      const result = await createCall({
+        phoneNumber,
+        assistantId: selectedAssistantForCall.id
+      });
+
+      if (result.success) {
+        toast.success("Call initiated successfully");
+        setIsCallDialogOpen(false);
+        setPhoneNumber("");
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to initiate call");
+    } finally {
+      setIsCallLoading(false);
+    }
+  };
 
   return (
     <SidebarProvider>
@@ -397,7 +413,7 @@ export default function AssistantsPage() {
                           <SelectValue placeholder="Select voice" />
                         </SelectTrigger>
                         <SelectContent>
-                          {availableVoices.map((voice) => (
+                          {availableVoices.map((voice: any) => (
                             <SelectItem key={voice.id} value={voice.id}>
                               {voice.name}
                             </SelectItem>
@@ -447,8 +463,8 @@ export default function AssistantsPage() {
                           <SelectValue placeholder="Select model" />
                         </SelectTrigger>
                         <SelectContent>
-                          {availableModels.map((model) => (
-                            <SelectItem key={model.id} value={model.id}>
+                          {availableModels.map((model, index) => (
+                            <SelectItem key={index} value={model.name}>
                               {model.name}
                             </SelectItem>
                           ))}
@@ -517,13 +533,13 @@ export default function AssistantsPage() {
                       )}
                       <div className="flex flex-wrap gap-2 text-sm">
                         <div className="rounded-lg bg-primary/10 px-2 py-1">
-                          {availableVoices.find(v => v.id === assistant.voice)?.name || assistant.voice}
+                          {availableVoices.find((v: any) => v.name === assistant.voice)?.name || assistant.voice}
                         </div>
                         <div className="rounded-lg bg-primary/10 px-2 py-1">
                           {availableLanguages.find(l => l.id === assistant.language)?.name || assistant.language}
                         </div>
                         <div className="rounded-lg bg-primary/10 px-2 py-1">
-                          {availableModels.find(m => m.id === assistant.model)?.name || assistant.model}
+                          {availableModels.find(m => m.name === assistant.model)?.name || assistant.model}
                         </div>
                         <div className="rounded-lg bg-primary/10 px-2 py-1">
                           Temp: {assistant.temprature}
@@ -533,7 +549,14 @@ export default function AssistantsPage() {
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button className="flex-1" size="sm">
+                        <Button 
+                          className="flex-1" 
+                          size="sm"
+                          onClick={() => {
+                            setSelectedAssistantForCall(assistant);
+                            setIsCallDialogOpen(true);
+                          }}
+                        >
                           <MessageSquare className="mr-2 h-4 w-4" />
                           Talk
                         </Button>
@@ -596,6 +619,58 @@ export default function AssistantsPage() {
             </div>
           )}
         </div>
+
+        <Dialog open={isCallDialogOpen} onOpenChange={setIsCallDialogOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle>Make a Demo Call</DialogTitle>
+              <DialogDescription>
+                Enter your phone number to receive a call from the assistant.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input
+                  id="phone"
+                  placeholder="+1234567890"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  pattern="^\+[1-9]\d{1,14}$"
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Enter number in E.164 format (e.g., +14155552671)
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setIsCallDialogOpen(false);
+                  setPhoneNumber("");
+                }}
+                disabled={isCallLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleInitiateCall}
+                disabled={isCallLoading || !phoneNumber.match(/^\+[1-9]\d{1,14}$/)}
+              >
+                {isCallLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Initiating Call...
+                  </>
+                ) : (
+                  "Start Call"
+                )}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </SidebarInset>
     </SidebarProvider>
   )

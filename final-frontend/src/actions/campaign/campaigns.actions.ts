@@ -66,25 +66,25 @@ export async function fetchCampaigns(): Promise<{
   }
 }
 
-export async function startCampaign(id: string) {
-  try {
-    const session = await auth();
+// export async function startCampaign(id: string) {
+//   try {
+//     const session = await auth();
 
-    if(!session?.user?.id){
-      throw Error(USER_NOT_AUTHENTICATED);
-    }
+//     if(!session?.user?.id){
+//       throw Error(USER_NOT_AUTHENTICATED);
+//     }
 
-    await db.campaign.update({
-      where: { id, userId: session.user.id },
-      data: { status: CampaignStatus.RUNNING }
-    });
-    revalidatePath("/campaigns");
-    return { success: true };
-  } catch (error) {
-    console.error("Error starting campaign:", error);
-    return { error: "Failed to start campaign" };
-  }
-}
+//     await db.campaign.update({
+//       where: { id, userId: session.user.id },
+//       data: { status: CampaignStatus.RUNNING }
+//     });
+//     revalidatePath("/campaigns");
+//     return { success: true };
+//   } catch (error) {
+//     console.error("Error starting campaign:", error);
+//     return { error: "Failed to start campaign" };
+//   }
+// }
 
 export async function pauseCampaign(id: string) {
   try {

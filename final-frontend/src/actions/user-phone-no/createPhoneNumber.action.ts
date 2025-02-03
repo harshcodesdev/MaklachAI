@@ -39,6 +39,6 @@ export async function createPhoneNumber(params: CreateAssistantParams) {
 }
 catch(error: any){
     console.error(error);
-    return { success: false, error: error.message };
+    return { success: false, error: error.stack };
 }
 }
