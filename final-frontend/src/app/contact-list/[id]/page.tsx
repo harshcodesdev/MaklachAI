@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState, use } from "react"
 import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
@@ -34,99 +34,146 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { toast } from "sonner"
-import { RefreshCcw, Upload, Plus, Search, Pencil, Trash2 } from "lucide-react"
+import { Plus, Search, Pencil, Trash2, Upload, Loader2, RefreshCcw } from "lucide-react"
 
-export interface Contact {
-    id: string
-    customerNumber: string
-    first_name: string
-    last_name: string
-    email: string
-    context: string
-  }
+import { getContacts } from "@/actions/contactList/contact/getContacts.action"
+import { addContact } from "@/actions/contactList/contact/addContact.action"
+import { updateContact } from "@/actions/contactList/contact/updateContact.action"
+import { deleteContact } from "@/actions/contactList/contact/deleteContact.action"
+import { addListData } from "@/actions/contactList/addListData.action"
 
-  
+interface Contact {
+  id: string
+  name?: string
+  phoneNumber: string
+  email?: string
+  context?: string
+}
 
-export interface ContactFormData {
-    customerNumber: string
-    first_name: string
-    last_name: string
-    email: string
-    context: string
-  }
-  
-  type Props = {
-    params: {
-      id: string
+export default function ContactListDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = use(params)
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [isAddContactOpen, setIsAddContactOpen] = useState(false)
+  const [editingContact, setEditingContact] = useState<Contact | null>(null)
+  const [formData, setFormData] = useState({
+    name: "",
+    phoneNumber: "",
+    email: "",
+    context: ""
+  })
+
+  useEffect(() => {
+    loadContacts()
+  }, [resolvedParams.id])
+
+  const loadContacts = async () => {
+    setIsLoading(true)
+    try {
+      const result = await getContacts(resolvedParams.id)
+      if (result.success) {
+        setContacts(result.data)
+      } else {
+        throw new Error(result.error)
+      }
+    } catch (error) {
+      toast.error("Failed to load contacts")
+    } finally {
+      setIsLoading(false)
     }
   }
-  
-  export default function ContactListDetailsPage({ params }: Props) {
-    const [contacts, setContacts] = useState<Contact[]>([])
-    const [searchTerm, setSearchTerm] = useState("")
-    const [isAddContactOpen, setIsAddContactOpen] = useState(false)
-    const [formData, setFormData] = useState<ContactFormData>({
-      customerNumber: "",
-      first_name: "",
-      last_name: "",
-      email: "",
-      context: ""
-    })
-  
-    // File upload handler
-    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0]
-      if (file) {
-        if (!file.name.endsWith('.xlsx')) {
-          toast.error("Please upload an Excel file")
-          return
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.name.endsWith('.xlsx')) {
+      toast.error("Please upload an Excel file")
+      return
+    }
+
+    const formData = new FormData()
+    formData.append("file", file)
+    formData.append("contactListId", resolvedParams.id)
+
+    try {
+      const result = await addListData(formData)
+      if (result.success) {
+        toast.success(result.message)
+        await loadContacts()
+      } else {
+        throw new Error(result.message)
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to upload contacts")
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+
+    try {
+      if (!formData.phoneNumber) {
+        throw new Error("Phone number is required")
+      }
+
+      if (editingContact) {
+        const result = await updateContact({
+          id: editingContact.id,
+          ...formData
+        })
+        if (result.success) {
+          toast.success("Contact updated successfully")
+          setContacts(prev => prev.map(contact => 
+            contact.id === editingContact.id ? result.data : contact
+          ))
+        } else {
+          throw new Error(result.error)
         }
-        // Here you would process the Excel file
-        const dummyContact: Contact = {
-          id: Math.random().toString(36).substr(2, 9),
-          customerNumber: "917357392000",
-          first_name: "John",
-          last_name: "Doe",
-          email: "john@example.com",
-          context: "New lead"
+      } else {
+        const result = await addContact({
+          ...formData,
+          contactListId: resolvedParams.id
+        })
+        if (result.success) {
+          toast.success("Contact added successfully")
+          setContacts(prev => [...prev, result.data])
+        } else {
+          throw new Error(result.error)
         }
-        setContacts(prev => [...prev, dummyContact])
-        toast.success("Contacts uploaded successfully")
       }
+      handleCloseDialog()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Operation failed")
+    } finally {
+      setIsSubmitting(false)
     }
-  
-    const handleAddContact = () => {
-      if (!formData.customerNumber || !formData.first_name) {
-        toast.error("Please fill in required fields")
-        return
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this contact?")) return
+
+    try {
+      const result = await deleteContact(id)
+      if (result.success) {
+        toast.success("Contact deleted successfully")
+        setContacts(prev => prev.filter(contact => contact.id !== id))
+      } else {
+        throw new Error(result.error)
       }
-  
-      const newContact: Contact = {
-        id: Math.random().toString(36).substr(2, 9),
-        ...formData
-      }
-      setContacts(prev => [...prev, newContact])
-      setFormData({
-        customerNumber: "",
-        first_name: "",
-        last_name: "",
-        email: "",
-        context: ""
-      })
-      setIsAddContactOpen(false)
-      toast.success("Contact added successfully")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete contact")
     }
-  
-    const handleDeleteContact = (id: string) => {
-      setContacts(prev => prev.filter(contact => contact.id !== id))
-      toast.success("Successfully deleted customer data")
-    }
-  
-    const filteredContacts = contacts.filter(contact =>
-      Object.values(contact).some(value =>
-        value.toString().toLowerCase().includes(searchTerm.toLowerCase())
-      )
+  }
+
+  const filteredContacts = contacts.filter(contact =>
+    Object.values(contact).some(value =>
+      value?.toString().toLowerCase().includes(searchTerm.toLowerCase())
     )
+  )
 
   return (
     <SidebarProvider>
@@ -150,196 +197,215 @@ export interface ContactFormData {
           </div>
         </header>
 
-        {contacts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center min-h-[80vh]">
-            <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mb-6">
-              <img 
-                src="/api/placeholder/80/80"
-                alt=" Logo"
-                className="w-12 h-12"
-              />
+        <main className="flex-1 overflow-y-auto">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-[80vh]">
+              <Loader2 className="w-8 h-8 animate-spin" />
             </div>
-            <h2 className="text-2xl font-semibold bg-gradient-to-r from-blue-500 to-teal-400 bg-clip-text text-transparent">
-              No contacts in this list
-            </h2>
-            <p className="text-muted-foreground mt-2 mb-8">
-              You can either Upload Contacts or Create Manually
-            </p>
-            <div className="flex flex-col items-center gap-4">
-              <div className="flex gap-4">
-                <Button className="flex items-center gap-2">
-                  <label className="cursor-pointer flex items-center gap-2">
-                    <Upload className="w-4 h-4" />
-                    Upload Contacts
+          ) : contacts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center min-h-[80vh]">
+              <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mb-6">
+                <img src="/api/placeholder/80/80" alt="Logo" className="w-12 h-12" />
+              </div>
+              <h2 className="text-2xl font-semibold bg-gradient-to-r from-blue-500 to-teal-400 bg-clip-text text-transparent">
+                No contacts in this list
+              </h2>
+              <p className="text-muted-foreground mt-2 mb-8">
+                You can either Upload Contacts or Create Manually
+              </p>
+              <div className="flex flex-col items-center gap-4">
+                <div className="flex gap-4">
+                  <Button className="flex items-center gap-2">
+                    <label className="cursor-pointer flex items-center gap-2">
+                      <Upload className="w-4 h-4" />
+                      Upload Contacts
+                      <Input
+                        type="file"
+                        className="hidden"
+                        accept=".xlsx"
+                        onChange={handleFileUpload}
+                      />
+                    </label>
+                  </Button>
+                </div>
+                <div className="flex items-center gap-4 mt-2">
+                  <span className="text-muted-foreground">OR</span>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsAddContactOpen(true)}
+                >
+                  Create Manually
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-4">
+                  {/* <Button variant="outline" size="sm">
+                    Dynamic Personalization
+                  </Button> */}
+                  <div className="relative w-64">
+                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
-                      type="file"
-                      className="hidden"
-                      accept=".xlsx"
-                      onChange={handleFileUpload}
+                      placeholder="Search contacts..."
+                      className="pl-8"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
                     />
-                  </label>
-                </Button>
-             
-              </div>
-              <div className="flex items-center gap-4 mt-2">
-                <span className="text-muted-foreground">OR</span>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => setIsAddContactOpen(true)}
-              >
-                Create Manually
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-4">
-                <Button variant="outline" size="sm">
-                  Dynamic Personalization
-                </Button>
-                <div className="relative w-64">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search contacts..."
-                    className="pl-8"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline">
+                    <RefreshCcw className="w-4 h-4 mr-2" />
+                    REFRESH
+                  </Button>
+                  <Button>
+                    <label className="cursor-pointer flex items-center gap-2">
+                      <Upload className="w-4 h-4" />
+                      UPLOAD
+                      <Input
+                        type="file"
+                        className="hidden"
+                        accept=".xlsx"
+                        onChange={handleFileUpload}
+                      />
+                    </label>
+                  </Button>
+                  {/* <Button>
+                    Import from CRM
+                  </Button> */}
+                  <Button onClick={() => setIsAddContactOpen(true)}>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add New Contact
+                  </Button>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button variant="outline">
-                  <RefreshCcw className="w-4 h-4 mr-2" />
-                  REFRESH
-                </Button>
-                <Button>
-                  <label className="cursor-pointer flex items-center gap-2">
-                    <Upload className="w-4 h-4" />
-                    UPLOAD
-                    <Input
-                      type="file"
-                      className="hidden"
-                      accept=".xlsx"
-                      onChange={handleFileUpload}
-                    />
-                  </label>
-                </Button>
-                <Button>
-                  Import from CRM
-                </Button>
-                <Button onClick={() => setIsAddContactOpen(true)}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add New Contact
-                </Button>
+
+              <div className="rounded-lg border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Phone Number</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Context</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredContacts.map((contact) => (
+                      <TableRow key={contact.id}>
+                        <TableCell>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingContact(contact)
+                                setFormData({
+                                  name: contact.name || "",
+                                  phoneNumber: contact.phoneNumber,
+                                  email: contact.email || "",
+                                  context: contact.context || ""
+                                })
+                                setIsAddContactOpen(true)
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(contact.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell>{contact.name}</TableCell>
+                        <TableCell>{contact.phoneNumber}</TableCell>
+                        <TableCell>{contact.email}</TableCell>
+                        <TableCell>{contact.context}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             </div>
+          )}
+        </main>
 
-            <div className="rounded-lg border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Action</TableHead>
-                    <TableHead>customerNumber</TableHead>
-                    <TableHead>first_name</TableHead>
-                    <TableHead>last_name</TableHead>
-                    <TableHead>email</TableHead>
-                    <TableHead>context</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredContacts.map((contact) => (
-                    <TableRow key={contact.id}>
-                      <TableCell>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteContact(contact.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                      <TableCell>{contact.customerNumber}</TableCell>
-                      <TableCell>{contact.first_name}</TableCell>
-                      <TableCell>{contact.last_name}</TableCell>
-                      <TableCell>{contact.email}</TableCell>
-                      <TableCell>{contact.context}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        )}
-
-        {/* Add Contact Dialog */}
         <Dialog open={isAddContactOpen} onOpenChange={setIsAddContactOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Add New Contact</DialogTitle>
+              <DialogTitle>
+                {editingContact ? "Edit Contact" : "Add New Contact"}
+              </DialogTitle>
             </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label>Phone Number</Label>
-                <Input
-                  placeholder="Enter phone number"
-                  value={formData.customerNumber}
-                  onChange={(e) => setFormData(prev => ({ ...prev, customerNumber: e.target.value }))}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+            <form onSubmit={handleSubmit}>
+              <div className="grid gap-4 py-4">
                 <div className="grid gap-2">
-                  <Label>First Name</Label>
+                  <Label>Name</Label>
                   <Input
-                    placeholder="Enter first name"
-                    value={formData.first_name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, first_name: e.target.value }))}
+                    value={formData.name}
+                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Enter name"
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Last Name</Label>
+                  <Label>Phone Number*</Label>
                   <Input
-                    placeholder="Enter last name"
-                    value={formData.last_name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, last_name: e.target.value }))}
+                    value={formData.phoneNumber}
+                    onChange={(e) => setFormData(prev => ({ ...prev, phoneNumber: e.target.value }))}
+                    placeholder="Enter phone number"
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label>Email</Label>
+                  <Input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="Enter email"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label>Context</Label>
+                  <Input
+                    value={formData.context}
+                    onChange={(e) => setFormData(prev => ({ ...prev, context: e.target.value }))}
+                    placeholder="Enter context"
                   />
                 </div>
               </div>
-              <div className="grid gap-2">
-                <Label>Email</Label>
-                <Input
-                  type="email"
-                  placeholder="Enter email"
-                  value={formData.email}
-                  onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                />
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" type="button" onClick={() => {
+                  setIsAddContactOpen(false)
+                  setEditingContact(null)
+                  setFormData({
+                    name: "",
+                    phoneNumber: "",
+                    email: "",
+                    context: ""
+                  })
+                }}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      {editingContact ? "Updating..." : "Adding..."}
+                    </>
+                  ) : (
+                    editingContact ? "Update Contact" : "Add Contact"
+                  )}
+                </Button>
               </div>
-              <div className="grid gap-2">
-                <Label>Context</Label>
-                <Input
-                  placeholder="Enter context"
-                  value={formData.context}
-                  onChange={(e) => setFormData(prev => ({ ...prev, context: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setIsAddContactOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleAddContact}>
-                Add Contact
-              </Button>
-            </div>
+            </form>
           </DialogContent>
         </Dialog>
       </SidebarInset>
