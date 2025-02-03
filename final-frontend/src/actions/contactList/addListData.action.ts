@@ -142,7 +142,7 @@ export async function addListData(formData: FormData) {
     };
 
   } catch (error) {
-    console.error("Error uploading contacts:", error.stack);
+    console.error("Error uploading contacts:", error);
     return {
       success: false,
       message: error instanceof Error ? error.stack : "Failed to upload contacts",

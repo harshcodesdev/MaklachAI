@@ -34,11 +34,11 @@ import { getPhoneNumbers } from "@/actions/user-phone-no/getPhoneNumbers.action"
 import { getContactLists } from "@/actions/contactList/getContactList.action"
 import {
   fetchCampaigns,
-  startCampaign,
   pauseCampaign,
   stopCampaign
 } from "@/actions/campaign/campaigns.actions"
 import { updateCampaign } from "@/actions/campaign/updateCampaign.actions"
+import { startCampaign } from "@/actions/agent/agent.action"
 
 interface Campaign {
   id: string
