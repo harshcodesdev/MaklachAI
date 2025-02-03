@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
@@ -31,13 +32,12 @@ function validatePhoneNumber(phone: string): boolean {
 
 export async function addContact(params: AddContactParams) {
   try {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
+    const session = await auth();
 
-    if (!session) {
+
+    if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
-
     if (!params.phoneNumber || !params.contactListId) {
       throw new Error("Phone number and contact list ID are required");
     }

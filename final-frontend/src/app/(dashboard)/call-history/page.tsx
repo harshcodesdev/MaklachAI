@@ -39,7 +39,7 @@ import { format } from "date-fns"
 import { useRouter } from "next/navigation"
 
 interface CallHistory {
-    id:string
+  id: string
   assistantName: string
   campaignName: string
   customerName: string
@@ -63,7 +63,7 @@ export default function CallHistoryPage() {
   // Sample data - replace with real data from your API
   const callHistory: CallHistory[] = [
     {
-        id:'wjkhe',
+      id: 'wjkhe',
       assistantName: "Jessica",
       campaignName: "demo",
       customerName: "Harsh Deep",
@@ -76,7 +76,7 @@ export default function CallHistoryPage() {
       date: "February 02, 03:34 pm"
     },
     {
-        id:'2nd',
+      id: '2nd',
       assistantName: "Jessica",
       campaignName: "demo",
       customerName: "Harsh Deep",
@@ -92,6 +92,7 @@ export default function CallHistoryPage() {
 
   return (
     <SidebarProvider>
+      <AppSidebar />
       <SidebarInset>
         <div className="flex flex-col h-screen">
           <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/95">
@@ -168,59 +169,55 @@ export default function CallHistoryPage() {
                       <TableCell className="text-blue-500">{call.customerName}</TableCell>
                       <TableCell>{call.phoneNumber}</TableCell>
                       <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          call.status === 'ENDED' ? 'bg-green-100 text-green-800' : 
-                          call.status === 'ACTIVE' ? 'bg-blue-100 text-blue-800' :
-                          'bg-red-100 text-red-800'
-                        }`}>
+                        <span className={`px-2 py-1 rounded-full text-xs ${call.status === 'ENDED' ? 'bg-green-100 text-green-800' :
+                            call.status === 'ACTIVE' ? 'bg-blue-100 text-blue-800' :
+                              'bg-red-100 text-red-800'
+                          }`}>
                           {call.status}
                         </span>
                       </TableCell>
                       <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          call.callAnswered === 'YES' ? 'bg-green-100 text-green-800' : 
-                          'bg-orange-100 text-orange-800'
-                        }`}>
+                        <span className={`px-2 py-1 rounded-full text-xs ${call.callAnswered === 'YES' ? 'bg-green-100 text-green-800' :
+                            'bg-orange-100 text-orange-800'
+                          }`}>
                           {call.callAnswered}
                         </span>
                       </TableCell>
                       <TableCell>{call.callDuration}</TableCell>
                       <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          call.voicemailDetected ? 'bg-green-100 text-green-800' : 
-                          'bg-orange-100 text-orange-800'
-                        }`}>
+                        <span className={`px-2 py-1 rounded-full text-xs ${call.voicemailDetected ? 'bg-green-100 text-green-800' :
+                            'bg-orange-100 text-orange-800'
+                          }`}>
                           {call.voicemailDetected ? 'True' : 'False'}
                         </span>
                       </TableCell>
                       <TableCell>
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          call.customSMSInvoked ? 'bg-green-100 text-green-800' : 
-                          'bg-orange-100 text-orange-800'
-                        }`}>
+                        <span className={`px-2 py-1 rounded-full text-xs ${call.customSMSInvoked ? 'bg-green-100 text-green-800' :
+                            'bg-orange-100 text-orange-800'
+                          }`}>
                           {call.customSMSInvoked ? 'True' : 'False'}
                         </span>
                       </TableCell>
                       <TableCell>{call.date}</TableCell>
                       <TableCell>
-  <TooltipProvider>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          onClick={() => router.push(`/call-history/${call.id}`)}
-          className="hover:bg-primary/10"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>
-        <p>View call details</p>
-      </TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
-</TableCell>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => router.push(`/call-history/${call.id}`)}
+                                className="hover:bg-primary/10"
+                              >
+                                <ChevronRight className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>View call details</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

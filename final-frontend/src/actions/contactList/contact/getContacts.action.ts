@@ -1,22 +1,23 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 export async function getContacts(contactListId: string) {
   try {
-    const userId = process.env.TEST_USER_ID;
-    const session = { userId };
+    const session = await auth();
 
-    if (!session) {
-      throw Error(USER_NOT_AUTHENTICATED);
-    }
+
+  if(!session?.user?.id){
+    throw Error(USER_NOT_AUTHENTICATED);
+  }
 
     // Verify contact list ownership
     const contactList = await db.contactList.findFirst({
       where: {
         id: contactListId,
-        userId: session.userId,
+        userId: session.user.id,
       },
     });
 

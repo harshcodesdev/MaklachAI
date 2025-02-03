@@ -52,6 +52,7 @@ import { getAssistants } from "@/actions/assistant/getAssistants.action"
 import { updateAssistant } from "@/actions/assistant/updateAssistant.action"
 import { deleteAssistant } from "@/actions/assistant/deleteAssistant.action"
 import { speakFirstType } from "@prisma/client"
+import { createAssistant } from "@/actions/assistant/createAssistant.action"
 
 // Updated Assistant interface to match database schema
 interface Assistant {
@@ -90,14 +91,26 @@ const availableModels = [
 ]
 
 export default function AssistantsPage() {
-  // Initialize with empty array instead of dummy data
   const [assistants, setAssistants] = useState<Assistant[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [formData, setFormData] = useState<Partial<Assistant>>({
+    voice: "mark",
+    language: "english",
+    model: "gpt-4",
+    maxCallDuration: 180,
+    speakFirst: 'AGENT',
+    temprature: 0.3
+  })
 
   const [availableVoices, setAvailableVoices] = useState<any>(Voices);
 
-  const [isLoading, setIsLoading] = useState(true)
   const [isDeleting, setIsDeleting] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
+
+  const [deletingAssistantId, setDeletingAssistantId] = useState<string | null>(null);
+
+  const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
 
   useEffect(() => {
 
@@ -113,6 +126,7 @@ export default function AssistantsPage() {
       setIsLoading(true)
       try {
         const res = await getAssistants();
+        console.log(res);
         if (Array.isArray(res)) {
           setAssistants(res);
         } else {
@@ -137,17 +151,6 @@ export default function AssistantsPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(null)
 
-  const [deletingAssistantId, setDeletingAssistantId] = useState<string | null>(null);
-
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
-  const [formData, setFormData] = useState<Partial<Assistant>>({
-    voice: "mark",
-    language: "english",
-    model: "gpt-4",
-    maxCallDuration: 180,
-    speakFirst: 'AGENT'
-  });
   // Handler for form input changes
   const handleInputChange = (field: keyof Assistant, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -155,8 +158,12 @@ export default function AssistantsPage() {
 
   // Handler for saving assistant (create/update)
   const handleSave = async () => {
-    setIsSaving(true)
+    setIsSubmitting(true);
     try {
+      if (!formData.name || !formData.systemPrompt) {
+        throw new Error("Name and System Prompt are required");
+      }
+
       if (selectedAssistant) {
         // Update existing assistant
         const result = await updateAssistant({
@@ -174,28 +181,58 @@ export default function AssistantsPage() {
         });
 
         if (result.success) {
-          // Update local state with the updated assistant
           setAssistants(prev =>
-            prev.map(a => (a.id === selectedAssistant.id ? result.data as Assistant : a))
+            prev.map(a => (a.id === selectedAssistant.id ? result.data : a))
           );
           toast.success("Assistant updated successfully");
-          handleCloseDialog();
         } else {
-          toast.error(result.error || "Failed to update assistant");
+          throw new Error(result.error);
+        }
+      } else {
+        // Create new assistant
+        const result = await createAssistant({
+          name: formData.name!,
+          goal: formData.goal,
+          companyName: formData.companyName,
+          speakFirst: formData.speakFirst as speakFirstType,
+          systemPrompt: formData.systemPrompt!,
+          model: formData.model!,
+          voice: formData.voice,
+          language: formData.language,
+          temprature: formData.temprature,
+          maxCallDuration: formData.maxCallDuration,
+        });
+
+        if (result.success) {
+          setAssistants(prev => [...prev, result.data]);
+          toast.success("Assistant created successfully");
+        } else {
+          throw new Error(result.error);
         }
       }
+      handleCloseDialog();
     } catch (error) {
-      console.error("Error updating assistant:", error);
-      toast.error("Failed to update assistant");
+      toast.error(error instanceof Error ? error.message : "Operation failed");
     } finally {
-      setIsSaving(false)
+      setIsSubmitting(false);
     }
   };
 
   const handleEdit = (assistant: Assistant) => {
-    setSelectedAssistant(assistant)
-    setFormData(assistant)
-    setIsDialogOpen(true)
+    setSelectedAssistant(assistant);
+    setFormData({
+      name: assistant.name,
+      goal: assistant.goal || "",
+      companyName: assistant.companyName || "",
+      speakFirst: assistant.speakFirst,
+      systemPrompt: assistant.systemPrompt,
+      model: assistant.model,
+      voice: assistant.voice,
+      language: assistant.language,
+      temprature: assistant.temprature,
+      maxCallDuration: assistant.maxCallDuration
+    });
+    setIsDialogOpen(true);
   }
 
 
@@ -232,7 +269,8 @@ export default function AssistantsPage() {
       language: "english",
       model: "gpt-4",
       maxCallDuration: 180,
-      speakFirst: 'AGENT'
+      speakFirst: 'AGENT',
+      temprature: 0.3
     })
   }
 
@@ -245,6 +283,7 @@ export default function AssistantsPage() {
 
   return (
     <SidebarProvider>
+      <AppSidebar />
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div className="flex items-center gap-2 px-4">
@@ -430,14 +469,14 @@ export default function AssistantsPage() {
                   </div>
                 </div>
                 <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={handleCloseDialog} disabled={isSaving}>
+                  <Button variant="outline" onClick={handleCloseDialog} disabled={isSubmitting}>
                     Cancel
                   </Button>
-                  <Button onClick={handleSave} disabled={isSaving}>
-                    {isSaving ? (
+                  <Button onClick={handleSave} disabled={isSubmitting}>
+                    {isSubmitting ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
+                        {selectedAssistant ? "Updating..." : "Creating..."}
                       </>
                     ) : (
                       <>{selectedAssistant ? "Update" : "Create"} Assistant</>

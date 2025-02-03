@@ -1,16 +1,16 @@
 // app/actions/campaign.ts
 "use server";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db"
 import { CampaignStatus, CampaignType } from "@prisma/client";
 
 
 export async function createCampaign(formData: FormData) {
   try {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
+    const session = await auth();
    // Replace with your auth logic
     
-    if (!session?.userId) {
+    if (!session?.user?.id) {
       throw new Error("Not authenticated");
       
     }
@@ -50,7 +50,7 @@ export async function createCampaign(formData: FormData) {
         assistantId,
         numberId,
         contactListId,
-        userId: session.userId,
+        userId: session.user.id,
         type,
         status: CampaignStatus.PENDING,
         maxAttempts,

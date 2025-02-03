@@ -4,6 +4,8 @@
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 import { CampaignStatus } from "@prisma/client";
+import { auth } from "@/lib/auth";
+import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 export interface Campaign {
   id: string;
@@ -19,7 +21,17 @@ export async function fetchCampaigns(): Promise<{
   error?: string 
 }> {
   try {
+    const session = await auth();
+
+
+    if(!session?.user?.id){
+      throw Error(USER_NOT_AUTHENTICATED);
+    }
+
     const campaigns = await db.campaign.findMany({
+      where: {
+        userId: session.user.id,
+      },
       include: {
         number: {
           select: {
@@ -56,8 +68,14 @@ export async function fetchCampaigns(): Promise<{
 
 export async function startCampaign(id: string) {
   try {
+    const session = await auth();
+
+    if(!session?.user?.id){
+      throw Error(USER_NOT_AUTHENTICATED);
+    }
+
     await db.campaign.update({
-      where: { id },
+      where: { id, userId: session.user.id },
       data: { status: CampaignStatus.RUNNING }
     });
     revalidatePath("/campaigns");
@@ -70,8 +88,14 @@ export async function startCampaign(id: string) {
 
 export async function pauseCampaign(id: string) {
   try {
+    const session = await auth();
+
+    if(!session?.user?.id){
+      throw Error(USER_NOT_AUTHENTICATED);
+    }
+
     await db.campaign.update({
-      where: { id },
+      where: { id, userId: session.user.id },
       data: { status: CampaignStatus.PAUSED }
     });
     revalidatePath("/campaigns");
@@ -84,8 +108,14 @@ export async function pauseCampaign(id: string) {
 
 export async function stopCampaign(id: string) {
   try {
+    const session = await auth();
+
+    if(!session?.user?.id){
+      throw Error(USER_NOT_AUTHENTICATED);
+    }
+
     await db.campaign.update({
-      where: { id },
+      where: { id, userId: session.user.id },
       data: { status: CampaignStatus.COMPLETED }
     });
     revalidatePath("/campaigns");

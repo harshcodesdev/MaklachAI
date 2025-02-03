@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 import { CampaignType } from "@prisma/client";
+import { auth } from "@/lib/auth";
 
 interface UpdateCampaignResponse {
   success: boolean;
@@ -15,10 +16,9 @@ export async function updateCampaign(
   formData: FormData
 ): Promise<UpdateCampaignResponse> {
   try {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id }; // Replace with your auth logic
+    const session = await auth();
     
-    if (!session?.userId) {
+      if (!session?.user?.id) {
       throw new Error("Not authenticated");
     }
 
@@ -44,7 +44,7 @@ export async function updateCampaign(
     const existingCampaign = await db.campaign.findFirst({
       where: {
         id: campaignId,
-        userId: session.userId,
+        userId: session.user.id,
       },
     });
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 import { contact } from "@prisma/client";
@@ -62,11 +63,10 @@ function validatePhoneNumber(phone: string): boolean {
 
 export async function addListData(formData: FormData) {
   try {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
+    const session = await auth();
   
 
-    if (!session) {
+    if (!session?.user?.id) {
       throw Error(USER_NOT_AUTHENTICATED);
     }
 
@@ -142,10 +142,10 @@ export async function addListData(formData: FormData) {
     };
 
   } catch (error) {
-    console.error("Error uploading contacts:", error);
+    console.error("Error uploading contacts:", error.stack);
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Failed to upload contacts",
+      message: error instanceof Error ? error.stack : "Failed to upload contacts",
     };
   }
 }

@@ -1,14 +1,14 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 export async function deleteContactList(id: string) {
   try {
-    const userId = process.env.TEST_USER_ID;
-    const session = { userId };
+    const session = await auth();
 
-    if (!session) {
+    if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
 
@@ -16,7 +16,7 @@ export async function deleteContactList(id: string) {
     const contactList = await db.contactList.findFirst({
       where: {
         id,
-        userId: session.userId,
+        userId: session.user.id,
       },
     });
 

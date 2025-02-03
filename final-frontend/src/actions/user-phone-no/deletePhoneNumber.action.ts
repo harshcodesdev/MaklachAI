@@ -1,17 +1,16 @@
 "use server";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
-
+import { auth } from "@/lib/auth";
 
 interface CreateAssistantParams {
     phoneNumberId: string;
 }
 
 export async function deletePhoneNumber(params: CreateAssistantParams) {
-  const id = process.env.TEST_USER_ID;
-  const session = { userId: id };
+  const session = await auth();
 
-  if(!session){
+  if(!session?.user?.id){
     throw Error(USER_NOT_AUTHENTICATED);
   }
 
@@ -19,7 +18,10 @@ export async function deletePhoneNumber(params: CreateAssistantParams) {
     
   const phoneNumber = await db.phoneNumber.delete({
     where: {
-        id: params.phoneNumberId
+        id: params.phoneNumberId,
+        user: {
+            id: session.user.id,
+        }
     }
   });
 

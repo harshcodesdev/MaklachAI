@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { ASSISTANT_ID_REQUIRED, USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
@@ -13,19 +14,18 @@ export async function deleteAssistant(params: DeleteAssistantParams) {
     if (!params || !params.assistantId) {
       throw new Error(ASSISTANT_ID_REQUIRED);
     }
+    const session = await auth();
 
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
-    
-    if (!session) {
-      throw new Error(USER_NOT_AUTHENTICATED);
+
+    if(!session?.user?.id){
+      throw Error(USER_NOT_AUTHENTICATED);
     }
 
     // Add validation to ensure the assistant belongs to the user
     const assistant = await db.assistant.findFirst({
       where: {
         id: params.assistantId,
-        userId: session.userId,
+        userId: session.user.id,
       },
     });
 

@@ -112,6 +112,7 @@ export default function KnowledgeBasePage() {
 
   return (
     <SidebarProvider>
+      <AppSidebar />
       <SidebarInset>
         <div className="flex flex-col h-screen">
           <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-background/95">

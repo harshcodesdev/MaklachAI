@@ -1,18 +1,18 @@
 "use server";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 export async function getAssistants() {
-  const id = process.env.TEST_USER_ID;
-  const session = { userId: id };
+  const session = await auth();
 
-  if (!session) {
+  if (!session?.user!.id) {
     throw Error(USER_NOT_AUTHENTICATED);
   }
   try {
     return await db.assistant.findMany({
       where: {
-        userId: session.userId,
+        userId: session.user.id,
       },
       orderBy: {
         name: "asc",

@@ -5,7 +5,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
-import { schema } from "./schema";
+import { schema } from "../../schema";
 
 const adapter = PrismaAdapter(db);
 

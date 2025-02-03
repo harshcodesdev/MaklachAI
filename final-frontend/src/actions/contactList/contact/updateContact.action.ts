@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
@@ -13,10 +14,9 @@ interface UpdateContactParams {
 
 export async function updateContact(params: UpdateContactParams) {
   try {
-    const userId = process.env.TEST_USER_ID;
-    const session = { userId };
+    const session = await auth();
 
-    if (!session) {
+    if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
 
@@ -31,7 +31,7 @@ export async function updateContact(params: UpdateContactParams) {
       where: {
         id: params.id,
         contactList: {
-          userId: session.userId,
+          userId: session.user.id,
         },
       },
     });

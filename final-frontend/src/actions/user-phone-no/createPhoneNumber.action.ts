@@ -1,4 +1,5 @@
 "use server";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 import { speakFirstType } from "@prisma/client";
@@ -11,11 +12,10 @@ interface CreateAssistantParams {
 }
 
 export async function createPhoneNumber(params: CreateAssistantParams) {
-  const id = process.env.TEST_USER_ID;
-  const session = { userId: id };
+  const session = await auth();
 
 
-  if(!session){
+  if(!session?.user?.id){
     throw Error(USER_NOT_AUTHENTICATED);
   }
 
@@ -29,7 +29,7 @@ export async function createPhoneNumber(params: CreateAssistantParams) {
       name: params.name,
       user: {
         connect: {
-          id: session.userId, 
+          id: session.user.id, 
         },
       },
     },

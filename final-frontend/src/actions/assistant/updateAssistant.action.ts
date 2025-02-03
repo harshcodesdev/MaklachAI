@@ -1,4 +1,5 @@
 "use server";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 import { ASSISTANT_ID_REQUIRED, USER_NOT_AUTHENTICATED } from "@/lib/errors";
 import { speakFirstType } from "@prisma/client";
@@ -19,10 +20,9 @@ interface CreateAssistantParams {
 
 export async function updateAssistant(params: CreateAssistantParams) {
   try {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
+    const session = await auth();
 
-    if (!session) {
+    if (!session?.user?.id) {
       throw Error(USER_NOT_AUTHENTICATED);
     }
 
@@ -33,6 +33,7 @@ export async function updateAssistant(params: CreateAssistantParams) {
     const assistant = await db.assistant.update({
       where: {
         id: params.assistantId,
+        userId: session.user.id,
       },
       data: {
         name: params.name,
@@ -42,6 +43,9 @@ export async function updateAssistant(params: CreateAssistantParams) {
         systemPrompt: params.systemPrompt,
         model: params.model,
         voice: params.voice,
+        language: params.language,
+        temprature: params.temprature,
+        maxCallDuration: params.maxCallDuration,
       },
     });
     return { success: true, data: assistant };

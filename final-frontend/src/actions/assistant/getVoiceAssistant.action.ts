@@ -1,17 +1,16 @@
 "use server";
-import db from "@/lib/db";
+import { auth } from "@/lib/auth";
 import { ULTRAVOX_ENV_MISSING, USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 export async function getAssistantVoices() {
-    const id = process.env.TEST_USER_ID;
-    const session = { userId: id };
+    const session = await auth();
     const ULTRAVOX_API_KEY = process.env.ULTRAVOX_API_KEY;
 
     if(!ULTRAVOX_API_KEY){
     throw Error(ULTRAVOX_ENV_MISSING)
     }
 
-    if (!session) {
+    if (!session?.user?.id) {
         throw Error(USER_NOT_AUTHENTICATED);
     }
     try {
