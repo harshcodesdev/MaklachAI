@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
@@ -43,6 +43,8 @@ import {
   PauseCircle,
   Activity,
 } from "lucide-react"
+import { getCallHistory } from "@/actions/call-history/getCallHistory.action"
+import { toast } from "sonner"
 
 interface TranscriptMessage {
   role: 'assistant' | 'customer'
@@ -70,50 +72,65 @@ interface CallDetails {
   }
 }
 
-// In a real app, this would be fetched from your API
-const sampleCallDetails: CallDetails = {
-  id: "call-123",
-  customerName: "Harsh Deep",
-  phoneNumber: "917017446342",
-  timestamp: "February 02, 03:34 pm",
-  duration: "1 min 51 secs",
-  status: "ENDED",
-  assistantName: "Jessica",
-  campaignName: "demo",
-  transcript: [
-    {
-      role: "assistant",
-      text: "Hello! This is Jessica from Demo company. How are you today?",
-      timestamp: "00:00"
-    },
-    {
-      role: "customer",
-      text: "Hi, I'm doing well, thanks.",
-      timestamp: "00:03"
-    },
-    {
-      role: "assistant",
-      text: "Great to hear that! I'm calling to discuss our new services...",
-      timestamp: "00:05"
-    }
-  ],
-  audioUrl: "/sample-audio.mp3",
-  callSummary: "Initial greeting and introduction completed. Customer showed interest in the service. Key points discussed included product features and pricing.",
-  metrics: {
-    totalTurns: 12,
-    avgResponseTime: "1.2s",
-    intentAccuracy: "95%",
-    customerSentiment: "Positive"
-  }
-}
-
 export default function CallDetailsPage({ params }: { params: { id: string } }) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
+  const [callDetails, setCallDetails] = useState<CallDetails | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchCallDetails() {
+      try {
+        const result = await getCallHistory(params.id)
+        if (result.success && result.data) {
+          setCallDetails(result.data)
+        } else {
+          toast.error(result.error || "Failed to load call details")
+        }
+      } catch (error) {
+        toast.error("Error loading call details")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchCallDetails()
+  }, [params.id])
 
   const handlePlayPause = () => {
     setIsPlaying(!isPlaying)
     // Add actual audio playing logic here
+  }
+
+  if (isLoading) {
+    return (
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="flex h-screen items-center justify-center">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-2">Loading call details...</p>
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    )
+  }
+
+  if (!callDetails) {
+    return (
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset>
+          <div className="flex h-screen items-center justify-center">
+            <div className="text-center">
+              <p>Call details not found</p>
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    )
   }
 
   return (
@@ -149,9 +166,9 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <User className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{sampleCallDetails.customerName}</div>
+                    <div className="text-2xl font-bold">{callDetails.customerName}</div>
                     <p className="text-xs text-muted-foreground">
-                      {sampleCallDetails.phoneNumber}
+                      {callDetails.phoneNumber}
                     </p>
                   </CardContent>
                 </Card>
@@ -161,8 +178,8 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <Clock className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{sampleCallDetails.duration}</div>
-                    <p className="text-xs text-muted-foreground">{sampleCallDetails.timestamp}</p>
+                    <div className="text-2xl font-bold">{callDetails.duration}</div>
+                    <p className="text-xs text-muted-foreground">{callDetails.timestamp}</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -171,8 +188,8 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <MessageSquare className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{sampleCallDetails.assistantName}</div>
-                    <p className="text-xs text-muted-foreground">{sampleCallDetails.campaignName}</p>
+                    <div className="text-2xl font-bold">{callDetails.assistantName}</div>
+                    <p className="text-xs text-muted-foreground">{callDetails.campaignName}</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -181,7 +198,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <Activity className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{sampleCallDetails.metrics.intentAccuracy}</div>
+                    <div className="text-2xl font-bold">{callDetails.metrics.intentAccuracy}</div>
                     <p className="text-xs text-muted-foreground">Intent Accuracy</p>
                   </CardContent>
                 </Card>
@@ -200,7 +217,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <CardHeader>
                       <CardTitle>Call Summary</CardTitle>
                       <CardDescription>
-                        {sampleCallDetails.callSummary}
+                        {callDetails.callSummary}
                       </CardDescription>
                     </CardHeader>
                   </Card>
@@ -212,7 +229,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                     <CardContent>
                       <ScrollArea className="h-[600px] pr-4">
                         <div className="space-y-4">
-                          {sampleCallDetails.transcript.map((message, index) => (
+                          {callDetails.transcript.map((message, index) => (
                             <div
                               key={index}
                               className={`flex gap-4 ${
@@ -267,7 +284,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                                 <PlayCircle className="h-6 w-6" />
                               )}
                             </Button>
-                            <span className="text-sm">00:00 / {sampleCallDetails.duration}</span>
+                            <span className="text-sm">00:00 / {callDetails.duration}</span>
                           </div>
                           <div className="flex items-center gap-4">
                             <Button variant="outline" size="icon">
@@ -299,26 +316,26 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                       <CardContent className="space-y-4">
                         <div className="flex justify-between items-center">
                           <span>Total Turns</span>
-                          <span className="font-bold">{sampleCallDetails.metrics.totalTurns}</span>
+                          <span className="font-bold">{callDetails.metrics.totalTurns}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span>Average Response Time</span>
-                          <span className="font-bold">{sampleCallDetails.metrics.avgResponseTime}</span>
+                          <span className="font-bold">{callDetails.metrics.avgResponseTime}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span>Intent Accuracy</span>
-                          <span className="font-bold">{sampleCallDetails.metrics.intentAccuracy}</span>
+                          <span className="font-bold">{callDetails.metrics.intentAccuracy}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span>Customer Sentiment</span>
                           <span className={`font-bold ${
-                            sampleCallDetails.metrics.customerSentiment === 'Positive' 
+                            callDetails.metrics.customerSentiment === 'Positive' 
                               ? 'text-green-600' 
-                              : sampleCallDetails.metrics.customerSentiment === 'Negative'
+                              : callDetails.metrics.customerSentiment === 'Negative'
                               ? 'text-red-600'
                               : 'text-yellow-600'
                           }`}>
-                            {sampleCallDetails.metrics.customerSentiment}
+                            {callDetails.metrics.customerSentiment}
                           </span>
                         </div>
                       </CardContent>
