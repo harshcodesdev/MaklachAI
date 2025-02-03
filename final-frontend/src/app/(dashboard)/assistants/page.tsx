@@ -81,16 +81,25 @@ export default function AssistantsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  const [formData, setFormData] = useState<Partial<Assistant>>({
-    voice: "Mark",
-    language: "English",
-    model: "fixie-ai/ultravox",
-    maxCallDuration: 180,
-    speakFirst: 'AGENT',
-    temprature: 0.3
-  })
 
   const [availableVoices, setAvailableVoices] = useState<any>(Voices);
+
+  const initialFormState = {
+    voice: availableVoices[0]?.id || "",  // Use ID instead of name
+    language: availableLanguages[0]?.id || "",
+    model: availableModels[0]?.name || "",
+    maxCallDuration: 180,
+    speakFirst: 'AGENT' as const,
+    temprature: 0.3,
+    name: "",
+    goal: "",
+    companyName: "",
+    systemPrompt: ""
+  };
+
+  const [formData, setFormData] = useState<Partial<Assistant>>(initialFormState);
+
+
 
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -159,16 +168,8 @@ export default function AssistantsPage() {
         // Update existing assistant
         const result = await updateAssistant({
           assistantId: selectedAssistant.id,
-          name: formData.name,
-          goal: formData.goal,
-          companyName: formData.companyName,
+          ...formData,
           speakFirst: formData.speakFirst as speakFirstType,
-          systemPrompt: formData.systemPrompt,
-          model: formData.model,
-          voice: formData.voice,
-          language: formData.language,
-          temprature: formData.temprature,
-          maxCallDuration: formData.maxCallDuration,
         });
 
         if (result.success) {
@@ -181,17 +182,19 @@ export default function AssistantsPage() {
         }
       } else {
         // Create new assistant
+
+        console.log("formdata",formData)
         const result = await createAssistant({
-          name: formData.name!,
+          name: formData.name,
           goal: formData.goal,
           companyName: formData.companyName,
           speakFirst: formData.speakFirst as speakFirstType,
-          systemPrompt: formData.systemPrompt!,
-          model: formData.model!,
-          voice: formData.voice,
-          language: formData.language,
-          temprature: formData.temprature,
-          maxCallDuration: formData.maxCallDuration,
+          systemPrompt: formData.systemPrompt,
+          model: formData.model || initialFormState.model,
+          voice: formData.voice || initialFormState.voice,
+          language: formData.language || initialFormState.language,
+          temprature: formData.temprature || initialFormState.temprature,
+          maxCallDuration: formData.maxCallDuration || initialFormState.maxCallDuration,
         });
         if (result.success) {
           setAssistants(prev => [...prev, result.data as Assistant]);
@@ -207,7 +210,6 @@ export default function AssistantsPage() {
       setIsSubmitting(false);
     }
   };
-
   const handleEdit = (assistant: Assistant) => {
     setSelectedAssistant(assistant);
     setFormData({
@@ -223,7 +225,7 @@ export default function AssistantsPage() {
       maxCallDuration: assistant.maxCallDuration
     });
     setIsDialogOpen(true);
-  }
+  };
 
 
   const handleDelete = async (assistant: Assistant) => {
@@ -252,17 +254,11 @@ export default function AssistantsPage() {
 
   // Handler for closing dialog and resetting form
   const handleCloseDialog = () => {
-    setIsDialogOpen(false)
-    setSelectedAssistant(null)
-    setFormData({
-      voice: "mark",
-      language: "english",
-      model: "gpt-4",
-      maxCallDuration: 180,
-      speakFirst: 'AGENT',
-      temprature: 0.3
-    })
-  }
+    setIsDialogOpen(false);
+    setSelectedAssistant(null);
+    setFormData(initialFormState);
+  };
+
 
   // Filter assistants based on search term
   const filteredAssistants = assistants.filter(
@@ -403,28 +399,30 @@ export default function AssistantsPage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="voice">Voice</Label>
-                      <Select
-                        value={formData.voice}
-                        onValueChange={(value) => handleInputChange("voice", value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select voice" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {availableVoices.map((voice: any) => (
-                            <SelectItem key={voice.id} value={voice.id}>
-                              {voice.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="grid gap-2">
+  <Label htmlFor="voice">Voice</Label>
+  <Select
+    value={formData.voice || initialFormState.voice}
+    onValueChange={(value) => handleInputChange("voice", value)}
+  >
+    <SelectTrigger>
+      <SelectValue placeholder="Select Voice">
+        {availableVoices.find((v: any) => v.voiceId === formData.voice)?.name || "Select voice"}
+      </SelectValue>
+    </SelectTrigger>
+    <SelectContent>
+      {availableVoices.map((voice: any) => (
+        <SelectItem key={voice.voiceId} value={voice.voiceId}>
+          {voice.name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+</div>
                     <div className="grid gap-2">
                       <Label htmlFor="language">Language</Label>
                       <Select
-                        value={formData.language}
+                        value={formData.language || initialFormState.language}
                         onValueChange={(value) => handleInputChange("language", value)}
                       >
                         <SelectTrigger>
@@ -456,15 +454,15 @@ export default function AssistantsPage() {
                     <div className="grid gap-2">
                       <Label htmlFor="model">Model</Label>
                       <Select
-                        value={formData.model}
+                        value={formData.model || initialFormState.model}
                         onValueChange={(value) => handleInputChange("model", value)}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Select model" />
                         </SelectTrigger>
                         <SelectContent>
-                          {availableModels.map((model, index) => (
-                            <SelectItem key={index} value={model.name}>
+                          {availableModels.map((model) => (
+                            <SelectItem key={model.name} value={model.name}>
                               {model.name}
                             </SelectItem>
                           ))}
@@ -532,9 +530,10 @@ export default function AssistantsPage() {
                         </p>
                       )}
                       <div className="flex flex-wrap gap-2 text-sm">
-                        <div className="rounded-lg bg-primary/10 px-2 py-1">
-                          {availableVoices.find((v: any) => v.name === assistant.voice)?.name || assistant.voice}
-                        </div>
+                      <div className="rounded-lg bg-primary/10 px-2 py-1">
+  {availableVoices.find((v: any) => v.id === assistant.voice)?.name || assistant.voice}
+</div>
+
                         <div className="rounded-lg bg-primary/10 px-2 py-1">
                           {availableLanguages.find(l => l.id === assistant.language)?.name || assistant.language}
                         </div>
@@ -549,8 +548,8 @@ export default function AssistantsPage() {
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button 
-                          className="flex-1" 
+                        <Button
+                          className="flex-1"
                           size="sm"
                           onClick={() => {
                             setSelectedAssistantForCall(assistant);

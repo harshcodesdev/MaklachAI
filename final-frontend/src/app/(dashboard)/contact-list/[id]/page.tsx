@@ -41,6 +41,7 @@ import { addContact } from "@/actions/contactList/contact/addContact.action"
 import { updateContact } from "@/actions/contactList/contact/updateContact.action"
 import { deleteContact } from "@/actions/contactList/contact/deleteContact.action"
 import { addListData } from "@/actions/contactList/addListData.action"
+import { getContactListDetails } from "@/actions/contactList/getContactListDetails"
 
 interface Contact {
   id: string
@@ -65,9 +66,25 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
     context: ""
   })
 
+  const [listName, setListName] = useState<string>("")
+
   useEffect(() => {
+    // Fetch list details
+    const fetchListDetails = async () => {
+      try {
+        const result = await getContactListDetails(resolvedParams.id)
+        if (result.success && result.data) {
+          setListName(result.data.name)
+        }
+      } catch (error) {
+        toast.error("Failed to load list details")
+      }
+    }
+
+    fetchListDetails()
     loadContacts()
   }, [resolvedParams.id])
+
 
   const loadContacts = async () => {
     setIsLoading(true)
@@ -189,7 +206,7 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>Test</BreadcrumbPage>
+                  <BreadcrumbPage>{listName}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

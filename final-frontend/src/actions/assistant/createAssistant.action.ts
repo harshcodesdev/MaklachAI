@@ -18,7 +18,7 @@ interface CreateAssistantParams {
 }
 
 export async function createAssistant(params: CreateAssistantParams) {
-  
+    console.log("params",params)
   const session = await auth();
 
 
