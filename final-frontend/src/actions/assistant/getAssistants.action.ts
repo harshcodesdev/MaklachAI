@@ -11,9 +11,8 @@ export async function getAssistants() {
   }
   try {
     return await db.assistant.findMany({
-      select: {
-        id: true,
-        name: true,
+      where: {
+        userId: session.userId,
       },
       orderBy: {
         name: "asc",

@@ -12,7 +12,8 @@ import {
   CreditCard,
   CalendarClock,
   ContactIcon,
-  ListChecks
+  ListChecks,
+  LayoutDashboard
 } from "lucide-react"
 import { NavMain } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
@@ -40,6 +41,12 @@ const data = {
     },
   ],
   navMain: [
+    {
+      title: "Dashboard",
+      url: "/dashboard",
+      icon: LayoutDashboard,
+      isActive: true,
+    },
     {
       title: "Assistants",
       url: "/assistants",

@@ -38,12 +38,7 @@ export default function Page() {
               </BreadcrumbList>
             </Breadcrumb>
           </div>
-          <div className="ml-auto pr-4">
-            <Button className="flex items-center gap-2">
-              <Plus size={16} />
-              Create Assistant
-            </Button>
-          </div>
+         
         </header>
 
         <div className="flex flex-1 flex-col gap-4 p-4 md:p-6 mt-10">
