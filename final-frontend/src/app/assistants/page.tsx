@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { AppSidebar } from "@/components/app-sidebar"
 import {
   Breadcrumb,
@@ -45,29 +45,35 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Plus, Bot, Trash2, Settings, MessageSquare, Search } from "lucide-react"
+import { Plus, Bot, Trash2, Settings, MessageSquare, Search, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { getAssistantVoices } from "@/actions/assistant/getVoiceAssistant.action"
+import { getAssistants } from "@/actions/assistant/getAssistants.action"
+import { updateAssistant } from "@/actions/assistant/updateAssistant.action"
+import { deleteAssistant } from "@/actions/assistant/deleteAssistant.action"
 
-// Types for our assistant
+// Updated Assistant interface to match database schema
 interface Assistant {
   id: string
   name: string
-  goal: string
+  goal?: string
   companyName?: string
-  voice: string
-  language: string
+  speakFirst: 'CLIENT' | 'AGENT'
   systemPrompt: string
   model: string
+  voice: string
+  language: string
+  temprature: number
   maxCallDuration: number
-  speakFirst: 'CLIENT' | 'AGENT'
+  userId: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 // This would come from your API/environment variables
-const availableVoices = [
-  { id: "mark", name: "Mark (Male)" },
-  { id: "anna", name: "Anna (Female)" },
-  { id: "josh", name: "Josh (Male)" },
-  { id: "emma", name: "Emma (Female)" },
+const Voices = [
+  { id: "Mark", name: "Mark (Male)" },
+  { id: "Anjali-Hindi", name: "Anna (Female)" },
 ]
 
 const availableLanguages = [
@@ -83,28 +89,54 @@ const availableModels = [
 ]
 
 export default function AssistantsPage() {
-  // State for assistants list
-  const [assistants, setAssistants] = useState<Assistant[]>([
-    {
-      id: "1",
-      name: "Sales Assistant",
-      goal: "Handle sales inquiries and convert leads",
-      companyName: "Tech Corp",
-      voice: "mark",
-      language: "english",
-      systemPrompt: "You are a professional sales assistant...",
-      model: "gpt-4",
-      maxCallDuration: 180,
-      speakFirst: 'AGENT'
-    },
-  ])
+  // Initialize with empty array instead of dummy data
+  const [assistants, setAssistants] = useState<Assistant[]>([])
 
+  const [availableVoices, setAvailableVoices] = useState<any>(Voices);
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(()=>{
+
+    async function fetchVoices() {
+      const res = await getAssistantVoices();
+      setAvailableVoices(res.results);
+      // console.log(availableVoices);
+      console.log(res);
+
+    }
+
+    async function fetchAssistants() {
+      setIsLoading(true)
+      try {
+        const res = await getAssistants();
+        if (Array.isArray(res)) {
+          setAssistants(res);
+        } else {
+          toast.error("Failed to load assistants");
+        }
+      } catch (error) {
+        console.error("Error fetching assistants:", error);
+        toast.error("Failed to load assistants");
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchAssistants();
+
+    // fetchVoices();
+  }, []);
   // State for search
   const [searchTerm, setSearchTerm] = useState("")
 
   // State for dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(null)
+  const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(null)
+
+  const [deletingAssistantId, setDeletingAssistantId] = useState<string | null>(null);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
@@ -122,38 +154,74 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
 
   // Handler for saving assistant (create/update)
   const handleSave = async () => {
+    setIsSaving(true)
     try {
       if (selectedAssistant) {
         // Update existing assistant
-        setAssistants(prev =>
-          prev.map(a => (a.id === selectedAssistant.id ? { ...a, ...formData } : a))
-        )
-        toast.success("Assistant updated successfully")
-      } else {
-        // Create new assistant
-        const newAssistant = {
-          ...formData,
-          id: Math.random().toString(36).substr(2, 9),
-        } as Assistant
-        setAssistants(prev => [...prev, newAssistant])
-        toast.success("Assistant created successfully")
+        const result = await updateAssistant({
+          assistantId: selectedAssistant.id,
+          name: formData.name,
+          goal: formData.goal,
+          companyName: formData.companyName,
+          speakFirst: formData.speakFirst as speakFirstType,
+          systemPrompt: formData.systemPrompt,
+          model: formData.model,
+          voice: formData.voice,
+          language: formData.language,
+          temprature: formData.temprature,
+          maxCallDuration: formData.maxCallDuration,
+        });
+
+        if (result.success) {
+          // Update local state with the updated assistant
+          setAssistants(prev =>
+            prev.map(a => (a.id === selectedAssistant.id ? result.data : a))
+          );
+          toast.success("Assistant updated successfully");
+          handleCloseDialog();
+        } else {
+          toast.error(result.error || "Failed to update assistant");
+        }
       }
-      handleCloseDialog()
     } catch (error) {
-      toast.error("Something went wrong")
+      console.error("Error updating assistant:", error);
+      toast.error("Failed to update assistant");
+    } finally {
+      setIsSaving(false)
     }
-  }
+  };
 
   const handleEdit = (assistant: Assistant) => {
     setSelectedAssistant(assistant)
     setFormData(assistant)
     setIsDialogOpen(true)
   }
+
+
+  const handleDelete = async (assistant: Assistant) => {
+    if (!assistant?.id) return;
+    
+    setDeletingAssistantId(assistant.id);
+    try {
+      const result = await deleteAssistant({
+        assistantId: assistant.id
+      });
   
-  const handleDelete = (assistant: Assistant) => {
-    setAssistantToDelete(assistant)
-    setIsDeleteDialogOpen(true)
-  }
+      if (result.success) {
+        setAssistants(prev => prev.filter(a => a.id !== assistant.id));
+        toast.success(`${assistant.name} deleted successfully`);
+      } else {
+        toast.error(result.error || "Failed to delete assistant");
+      }
+    } catch (error) {
+      console.error("Error deleting assistant:", error);
+      toast.error("Failed to delete assistant");
+    } finally {
+      setDeletingAssistantId(null);
+    }
+  };
+
+
   // Handler for closing dialog and resetting form
   const handleCloseDialog = () => {
     setIsDialogOpen(false)
@@ -171,7 +239,7 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
   const filteredAssistants = assistants.filter(
     assistant =>
       assistant.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      assistant.goal.toLowerCase().includes(searchTerm.toLowerCase())
+      assistant.goal?.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   return (
@@ -201,32 +269,44 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
               />
             </div>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-  <DialogTrigger asChild>
-    <Button className="flex items-center gap-2">
-      <Plus size={16} />
-      Create Assistant
-    </Button>
-  </DialogTrigger>
-  <DialogContent className="sm:max-w-[600px]">
-    <DialogHeader>
-      <DialogTitle>
-        {selectedAssistant ? "Edit Assistant" : "Create New Assistant"}
-      </DialogTitle>
-      <DialogDescription>
-        Configure your AI assistant's personality and behavior
-      </DialogDescription>
-    </DialogHeader>
+              <DialogTrigger asChild>
+                <Button className="flex items-center gap-2">
+                  <Plus size={16} />
+                  Create Assistant
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[600px]">
+                <DialogHeader>
+                  <DialogTitle>
+                    {selectedAssistant ? "Edit Assistant" : "Create New Assistant"}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Configure your AI assistant's personality and behavior
+                  </DialogDescription>
+                </DialogHeader>
 
                 <div className="grid gap-4 py-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="name">Assistant Name</Label>
-                    <Input
-                      id="name"
-                      placeholder="e.g. Sales Assistant"
-                      value={formData.name || ""}
-                      onChange={(e) => handleInputChange("name", e.target.value)}
-                    />
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="name">Assistant Name</Label>
+                      <Input
+                        id="name"
+                        placeholder="e.g. Sales Assistant"
+                        value={formData.name || ""}
+                        onChange={(e) => handleInputChange("name", e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="companyName">Company Name</Label>
+                      <Input
+                        id="companyName"
+                        placeholder="e.g. Acme Corp"
+                        value={formData.companyName || ""}
+                        onChange={(e) => handleInputChange("companyName", e.target.value)}
+                      />
+                    </div>
                   </div>
+
                   <div className="grid gap-2">
                     <Label htmlFor="goal">Goal</Label>
                     <Textarea
@@ -236,6 +316,37 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
                       onChange={(e) => handleInputChange("goal", e.target.value)}
                     />
                   </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="speakFirst">Who Speaks First</Label>
+                      <Select
+                        value={formData.speakFirst}
+                        onValueChange={(value) => handleInputChange("speakFirst", value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select who speaks first" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="AGENT">Agent</SelectItem>
+                          <SelectItem value="CLIENT">Client</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="temprature">Temperature</Label>
+                      <Input
+                        id="temprature"
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="1"
+                        value={formData.temprature || 0.3}
+                        onChange={(e) => handleInputChange("temprature", parseFloat(e.target.value))}
+                      />
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="voice">Voice</Label>
@@ -274,6 +385,7 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
                       </Select>
                     </div>
                   </div>
+
                   <div className="grid gap-2">
                     <Label htmlFor="systemPrompt">System Prompt</Label>
                     <Textarea
@@ -284,6 +396,7 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
                       onChange={(e) => handleInputChange("systemPrompt", e.target.value)}
                     />
                   </div>
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="model">Model</Label>
@@ -317,11 +430,18 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
                   </div>
                 </div>
                 <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={handleCloseDialog}>
+                  <Button variant="outline" onClick={handleCloseDialog} disabled={isSaving}>
                     Cancel
                   </Button>
-                  <Button onClick={handleSave}>
-                    {selectedAssistant ? "Update" : "Create"} Assistant
+                  <Button onClick={handleSave} disabled={isSaving}>
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>{selectedAssistant ? "Update" : "Create"} Assistant</>
+                    )}
                   </Button>
                 </div>
               </DialogContent>
@@ -330,70 +450,89 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
         </header>
 
         <div className="p-6">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredAssistants.map((assistant) => (
-  <Card key={assistant.id} className="group relative overflow-hidden">
-    <div  />
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <CardTitle className="text-base font-medium">
-        {assistant.name}
-      </CardTitle>
-      <Bot className="h-4 w-4 text-muted-foreground" />
-    </CardHeader>
-    <CardContent>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          {assistant.goal}
-        </p>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <div className="rounded-lg bg-primary/10 px-2 py-1">
-            {availableVoices.find(v => v.id === assistant.voice)?.name}
-          </div>
-          <div className="rounded-lg bg-primary/10 px-2 py-1">
-            {availableLanguages.find(l => l.id === assistant.language)?.name}
-          </div>
-          <div className="rounded-lg bg-primary/10 px-2 py-1">
-            {availableModels.find(m => m.id === assistant.model)?.name}
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button className="flex-1" size="sm">
-            <MessageSquare className="mr-2 h-4 w-4" />
-            Talk
-          </Button>
-          
-          {/* Edit Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="px-2"
-            onClick={() => {
-              setSelectedAssistant(assistant);
-              setFormData(assistant);
-              setIsDialogOpen(true);
-            }}
-          >
-            <Settings className="h-4 w-4" />
-          </Button>
+          {isLoading ? (
+            <div className="flex min-h-[400px] items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {filteredAssistants.map((assistant) => (
+                <Card key={assistant.id} className="group relative overflow-hidden">
+                  <div />
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-base font-medium">
+                      {assistant.name}
+                    </CardTitle>
+                    <Bot className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        {assistant.goal || "No goal specified"}
+                      </p>
+                      {assistant.companyName && (
+                        <p className="text-sm text-muted-foreground">
+                          Company: {assistant.companyName}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2 text-sm">
+                        <div className="rounded-lg bg-primary/10 px-2 py-1">
+                          {availableVoices.find(v => v.id === assistant.voice)?.name || assistant.voice}
+                        </div>
+                        <div className="rounded-lg bg-primary/10 px-2 py-1">
+                          {availableLanguages.find(l => l.id === assistant.language)?.name || assistant.language}
+                        </div>
+                        <div className="rounded-lg bg-primary/10 px-2 py-1">
+                          {availableModels.find(m => m.id === assistant.model)?.name || assistant.model}
+                        </div>
+                        <div className="rounded-lg bg-primary/10 px-2 py-1">
+                          Temp: {assistant.temprature}
+                        </div>
+                        <div className="rounded-lg bg-primary/10 px-2 py-1">
+                          Speaks First: {assistant.speakFirst}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button className="flex-1" size="sm">
+                          <MessageSquare className="mr-2 h-4 w-4" />
+                          Talk
+                        </Button>
 
-          {/* Delete Button */}
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="px-2"
-            onClick={() => {
-              setAssistants(prev => prev.filter(a => a.id !== assistant.id));
-              toast.success(`${assistant.name} deleted successfully`);
-            }}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      </div>
-    </CardContent>
-  </Card>
-))}
-          </div>
+                        {/* Edit Button */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="px-2"
+                          onClick={() => {
+                            setSelectedAssistant(assistant);
+                            setFormData(assistant);
+                            setIsDialogOpen(true);
+                          }}
+                        >
+                          <Settings className="h-4 w-4" />
+                        </Button>
+
+                        {/* Delete Button */}
+                        <Button
+  variant="outline"
+  size="sm"
+  className="px-2"
+  onClick={() => handleDelete(assistant)}
+  disabled={deletingAssistantId === assistant.id}
+>
+  {deletingAssistantId === assistant.id ? (
+    <Loader2 className="h-4 w-4 animate-spin" />
+  ) : (
+    <Trash2 className="h-4 w-4 text-destructive" />
+  )}
+</Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
           {filteredAssistants.length === 0 && (
             <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-dashed">
@@ -402,7 +541,7 @@ const [assistantToDelete, setAssistantToDelete] = useState<Assistant | null>(nul
               </div>
               <h3 className="mt-4 text-lg font-semibold">No assistants found</h3>
               <p className="mt-2 text-center text-sm text-muted-foreground">
-                {searchTerm ? 
+                {searchTerm ?
                   "No assistants match your search criteria. Try adjusting your search." :
                   "Get started by creating your first AI assistant."
                 }

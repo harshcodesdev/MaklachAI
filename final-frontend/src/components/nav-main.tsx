@@ -45,13 +45,13 @@ export function NavMain({
             className="group/collapsible"
           >
             <SidebarMenuItem>
-                <SidebarMenuButton tooltip={item.title}>
+            <Link href={item.url}>   <SidebarMenuButton tooltip={item.title}>
               <span className="text-lg">
-              <Link href={item.url}>  {item.icon && <item.icon />}       </Link>
+             {item.icon && <item.icon />}      
                   </span> 
-                  <Link href={item.url}>    <span className="text-lg">{item.title}</span>  </Link>
+                  <span className="text-lg">{item.title}</span>  
          
-                </SidebarMenuButton>
+                </SidebarMenuButton></Link>
               <CollapsibleContent>
                 <SidebarMenuSub>
                   {item.items?.map((subItem) => (
