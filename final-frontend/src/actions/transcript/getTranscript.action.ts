@@ -11,12 +11,13 @@ export async function getTranscript(callId: string) {
   }
 
   try {
-    const response = await fetch(`https://api.ultravox.ai/api/calls/${callId}/messages`, {
+    const response = await fetch(`https://api.ultravox.ai/api/calls/ddafa038-c920-4099-a2e2-99b489f103ff
+/messages`, {
       headers: {
         'X-API-Key': process.env.ULTRAVOX_API_KEY || ''
       }
     })
-
+    console.log(response);
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`)
     }

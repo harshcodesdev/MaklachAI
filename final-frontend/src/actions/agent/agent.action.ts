@@ -16,7 +16,7 @@ async function createUltravoxCall(assistant: any) {
     voice: assistant.voice,
     temperature: assistant.temprature || 0.3,
     firstSpeaker: assistant.speakFirst === 'AGENT' ? "FIRST_SPEAKER_AGENT" : "FIRST_SPEAKER_USER",
-    medium: { "twilio": {} }
+    medium: { "twilio": {} },
   };
 
   console.log("Ultravox config:", config);

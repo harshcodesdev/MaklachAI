@@ -20,6 +20,7 @@ export function TranscriptView({ callId }: { callId: string }) {
     const fetchTranscript = async () => {
       try {
         const result = await getTranscript(callId)
+        console.log(result)
         
         if (result.success) {
           setMessages(result.data)
