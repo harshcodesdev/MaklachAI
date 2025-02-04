@@ -81,8 +81,8 @@ export default function CallHistoryPage() {
       })
 
       if (result.success) {
-        setCallHistory(result.data.calls)
-        setTotalPages(result.data.pages)
+        setCallHistory(result.data?.calls || [])
+        setTotalPages(result.data?.pages || 1)
       } else {
         toast.error(result.error || "Failed to load call history")
       }
@@ -209,6 +209,7 @@ export default function CallHistoryPage() {
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
+                                    disabled={call.callAnswered === 'NO'}
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => router.push(`/call-history/${call.id}`)}

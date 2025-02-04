@@ -119,15 +119,21 @@ model Campaign {
   contactList    contactList @relation(fields: [contactListId], references: [id])
 
   // New fields
-  type          CampaignType   @default(OUTBOUND_CALLS)
-  status        CampaignStatus @default(PENDING)
-  startDate     DateTime?
-  endDate       DateTime?
-  maxAttempts   Int            @default(3) // Maximum call attempts per contact
-  callsPerDay   Int            @default(100) // Rate limiting
-  scheduleStart DateTime? // Daily start time
-  scheduleEnd   DateTime? // Daily end time
-  timezone      String         @default("UTC")
+  type                CampaignType   @default(OUTBOUND_CALLS)
+  status              CampaignStatus @default(PENDING)
+  startDate           DateTime?
+  endDate             DateTime?
+  maxAttempts         Int            @default(3) // Maximum call attempts per contact
+  callsPerDay         Int            @default(100) // Rate limiting
+  scheduleStart       DateTime? // Daily start time
+  scheduleEnd         DateTime? // Daily end time
+  timezone            String         @default("UTC")
+  maxCallsPerDay      Int            @default(100)
+  currentDayCallCount Int            @default(0)
+  lastCallDate        DateTime?
+  startTime           String         @default("09:00")
+  endTime             String         @default("17:00")
+  // ... rest of the fields ...
 
   // Campaign results tracking
   totalContacts     Int @default(0)
@@ -162,11 +168,11 @@ model CallHistory {
   callEndedAt    DateTime?
   callDuration   Int?
   callSummary    String?   @db.Text
-  transcript     Json?     // Store transcript as JSON for structured data
+  transcript     Json? // Store transcript as JSON for structured data
   callSid        String?   @unique
-  ultravoxCallId String?   // Store Ultravox call ID
+  ultravoxCallId String? // Store Ultravox call ID
   shortSummary   String?   @db.Text
-  metrics        Json?     // Store call metrics
+  metrics        Json? // Store call metrics
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }

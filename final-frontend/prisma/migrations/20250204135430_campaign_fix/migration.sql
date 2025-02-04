@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Campaign" ADD COLUMN     "currentDayCallCount" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "endTime" TEXT NOT NULL DEFAULT '17:00',
+ADD COLUMN     "lastCallDate" TIMESTAMP(3),
+ADD COLUMN     "maxCallsPerDay" INTEGER NOT NULL DEFAULT 100,
+ADD COLUMN     "startTime" TEXT NOT NULL DEFAULT '09:00';

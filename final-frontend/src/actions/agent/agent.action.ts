@@ -5,6 +5,8 @@ import db from "@/lib/db";
 import twilio from "twilio";
 import https from "https";
 import { CampaignStatus, CampaignType } from "@prisma/client";
+import { isWithinInterval, parse, format } from "date-fns";
+import { utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz';
 
 const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
@@ -123,6 +125,72 @@ async function fetchTranscript(callId: string) {
   }
 }
 
+// Helper function to check if current time is within campaign hours
+function isWithinCampaignHours(campaign: any): boolean {
+  const now = new Date();
+  const utcNow = zonedTimeToUtc(now, 'UTC');
+  const campaignNow = utcToZonedTime(utcNow, campaign.timezone);
+  
+  const currentTime = format(campaignNow, 'HH:mm');
+  
+  // Convert campaign times to comparable format
+  const startTime = campaign.startTime;
+  const endTime = campaign.endTime;
+
+  return currentTime >= startTime && currentTime <= endTime;
+}
+
+// Helper function to check and update daily call limits
+async function checkDailyCallLimits(campaign: any): Promise<boolean> {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Reset counter if it's a new day
+  if (!campaign.lastCallDate || campaign.lastCallDate < today) {
+    await db.campaign.update({
+      where: { id: campaign.id },
+      data: {
+        currentDayCallCount: 0,
+        lastCallDate: new Date()
+      }
+    });
+    return true;
+  }
+
+  // Check if we've hit the daily limit
+  return campaign.currentDayCallCount < campaign.maxCallsPerDay;
+}
+
+// Helper function to check and update call attempts
+async function checkAndUpdateCallAttempts(campaignId: string, phoneNumber: string): Promise<boolean> {
+  const campaign = await db.campaign.findUnique({
+    where: { id: campaignId }
+  });
+
+  if (!campaign) return false;
+
+  const callAttempt = await db.callAttempt.upsert({
+    where: {
+      campaignId_phoneNumber: {
+        campaignId,
+        phoneNumber
+      }
+    },
+    update: {
+      attempts: { increment: 1 },
+      lastAttempt: new Date()
+    },
+    create: {
+      campaignId,
+      phoneNumber,
+      attempts: 1,
+      lastAttempt: new Date()
+    }
+  });
+
+  return callAttempt.attempts <= campaign.maxAttempts;
+}
+
 export async function startCampaign(campaignId: string) {
   try {
     const campaign = await db.campaign.findUnique({
@@ -171,8 +239,37 @@ export async function startCampaign(campaignId: string) {
           break;
         }
 
+        // Check if we're within campaign hours
+        if (!isWithinCampaignHours(campaign)) {
+          console.log("Outside campaign hours, waiting for next window");
+          continue;
+        }
+
+        // Check daily call limits
+        const canMakeMoreCalls = await checkDailyCallLimits(campaign);
+        if (!canMakeMoreCalls) {
+          console.log("Daily call limit reached");
+          continue;
+        }
+
+        // Check call attempts for this number
+        const canAttemptCall = await checkAndUpdateCallAttempts(campaignId, contact.phoneNumber);
+        if (!canAttemptCall) {
+          console.log(`Max attempts reached for ${contact.phoneNumber}`);
+          continue;
+        }
+
+        // Increment daily call counter
+        await db.campaign.update({
+          where: { id: campaignId },
+          data: {
+            currentDayCallCount: { increment: 1 },
+            lastCallDate: new Date()
+          }
+        });
+
         console.log(`Attempting to call ${contact.phoneNumber}`);
-        const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
+        const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant) as { joinUrl: string, callId: string };
         
         if (!ultravoxResponse.joinUrl) {
           await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: No join URL`, "ERROR");
@@ -202,7 +299,7 @@ export async function startCampaign(campaignId: string) {
             callSid: call.sid,
             ultravoxCallId: ultravoxResponse.callId,
             callAnswered: false,
-            transcript: null,
+            transcript: undefined,
             callSummary: "",
             callDuration: 0
           }
@@ -270,7 +367,8 @@ export async function startCampaign(campaignId: string) {
       } catch (error) {
         console.error(`Error calling ${contact.phoneNumber}:`, error);
         failedCalls++;
-        await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: ${error.message}`, "ERROR");
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: ${errorMessage}`, "ERROR");
       }
     }
 
