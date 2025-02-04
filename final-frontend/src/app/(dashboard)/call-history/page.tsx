@@ -33,7 +33,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Search, ChevronRight, ArrowLeft, ArrowRight } from "lucide-react"
-import { format, subDays } from "date-fns"
+import { format, startOfWeek, endOfWeek } from "date-fns"
 import { useRouter } from "next/navigation"
 import { listCallHistory } from "@/actions/call-history/listCallHistory.action"
 import { toast } from "sonner"
@@ -54,8 +54,14 @@ interface CallHistory {
 
 export default function CallHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'))
-  const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [startDate, setStartDate] = useState(() => {
+    const start = startOfWeek(new Date())
+    return format(start, 'yyyy-MM-dd')
+  })
+  const [endDate, setEndDate] = useState(() => {
+    const end = endOfWeek(new Date())
+    return format(end, 'yyyy-MM-dd')
+  })
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)

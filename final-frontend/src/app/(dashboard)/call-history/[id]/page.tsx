@@ -45,6 +45,7 @@ import {
 } from "lucide-react"
 import { getCallHistory } from "@/actions/call-history/getCallHistory.action"
 import { toast } from "sonner"
+import { TranscriptView } from "@/components/transcript-view"
 
 interface TranscriptMessage {
   role: 'assistant' | 'customer'
@@ -83,7 +84,14 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
       try {
         const result = await getCallHistory(params.id)
         if (result.success && result.data) {
-          setCallDetails(result.data)
+          const callDetailsData: CallDetails = {
+            ...result.data,
+            metrics: {
+              ...result.data.metrics,
+              customerSentiment: result.data.metrics.customerSentiment as 'Positive' | 'Neutral' | 'Negative'
+            }
+          }
+          setCallDetails(callDetailsData)
         } else {
           toast.error(result.error || "Failed to load call details")
         }
@@ -227,39 +235,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                       <CardTitle>Transcript</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <ScrollArea className="h-[600px] pr-4">
-                        <div className="space-y-4">
-                          {callDetails.transcript.map((message, index) => (
-                            <div
-                              key={index}
-                              className={`flex gap-4 ${
-                                message.role === 'assistant' ? 'flex-row' : 'flex-row-reverse'
-                              }`}
-                            >
-                              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                                {message.role === 'assistant' ? (
-                                  <MessageSquare className="h-5 w-5" />
-                                ) : (
-                                  <User className="h-5 w-5" />
-                                )}
-                              </div>
-                              <div className={`flex-1 rounded-lg p-4 ${
-                                message.role === 'assistant' ? 'bg-muted' : 'bg-primary/10'
-                              }`}>
-                                <div className="flex justify-between mb-2">
-                                  <span className="font-medium">
-                                    {message.role === 'assistant' ? 'Assistant' : 'Customer'}
-                                  </span>
-                                  <span className="text-sm text-muted-foreground">
-                                    {message.timestamp}
-                                  </span>
-                                </div>
-                                <p>{message.text}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </ScrollArea>
+                      <TranscriptView callId={callDetails.id} />
                     </CardContent>
                   </Card>
                 </TabsContent>

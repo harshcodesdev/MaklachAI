@@ -20,8 +20,25 @@ export async function listCallHistory(params: ListCallHistoryParams) {
   }
 
   try {
+    // Get user's assistants first
+    const userAssistants = await db.assistant.findMany({
+      where: {
+        userId: session.user.id
+      },
+      select: {
+        name: true
+      }
+    });
+
+    const assistantNames = userAssistants.map(a => a.name);
+
     const where = {
       AND: [
+        {
+          assistantName: {
+            in: assistantNames
+          }
+        },
         params.searchTerm ? {
           OR: [
             { customerName: { contains: params.searchTerm, mode: 'insensitive' } },
