@@ -27,8 +27,8 @@ async function createUltravoxCall(assistant: any) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-API-Key": process.env.ULTRAVOX_API_KEY!
-        }
+          "X-API-Key": process.env.ULTRAVOX_API_KEY  || "uxCCSQ4a.kFa15BNyABYZpw9lF1KzH6sAFybvwtno"
+         }
       });
 
       request.on("response", (response) => {
@@ -68,7 +68,7 @@ async function createUltravoxCall(assistant: any) {
     }
 
     // Extract the join URL from the response based on actual structure
-    const joinUrl = response.medium?.twilio?.joinUrl || response.joinUrl;
+    const joinUrl = response.joinUrl; 
     
     if (!joinUrl) {
       console.error("No join URL in response:", response);
@@ -114,7 +114,7 @@ export async function startCampaign(campaignId: string) {
 
     // Initialize Twilio client with the campaign's phone number credentials
     const client = twilio(
-      campaign.number.accountSid,
+      campaign.number.sid,
       campaign.number.authToken
     );
 
