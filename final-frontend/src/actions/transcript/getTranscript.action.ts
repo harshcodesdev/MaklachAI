@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth"
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors"
+import db from "@/lib/db"
 
 export async function getTranscript(callId: string) {
   const session = await auth()
@@ -11,32 +12,32 @@ export async function getTranscript(callId: string) {
   }
 
   try {
-    const response = await fetch(`https://api.ultravox.ai/api/calls/${callId}/messages`, {
-      headers: {
-        'X-API-Key': process.env.ULTRAVOX_API_KEY || ''
+    const call = await db.callHistory.findUnique({
+      where: {
+        id: callId
+      },
+      select: {
+        transcript: true,
+        callSummary: true,
+        shortSummary: true,
+        metrics: true
       }
     })
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
+    if (!call || !call.transcript) {
+      return {
+        success: false,
+        error: "Transcript not found"
+      }
     }
-
-    const data = await response.json()
-
-    if (!data.results || !Array.isArray(data.results)) {
-      throw new Error('Invalid data format received')
-    }
-
-    // Transform the API response into our message format
-    const formattedMessages = data.results.map((msg: any) => ({
-      role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'customer',
-      text: msg.text || '',
-      timestamp: new Date().toLocaleTimeString() // You might want to get this from the API
-    }))
 
     return {
       success: true,
-      data: formattedMessages
+      data: {
+        messages: call.transcript,
+        summary: call.callSummary || call.shortSummary,
+        metrics: call.metrics
+      }
     }
   } catch (error) {
     console.error('Error fetching transcript:', error)

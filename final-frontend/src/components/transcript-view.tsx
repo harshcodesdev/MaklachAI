@@ -11,6 +11,12 @@ interface Message {
   timestamp: string
 }
 
+interface TranscriptData {
+  messages: Message[]
+  summary: string
+  metrics: any
+}
+
 export function TranscriptView({ callId }: { callId: string }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -20,15 +26,14 @@ export function TranscriptView({ callId }: { callId: string }) {
     const fetchTranscript = async () => {
       try {
         const result = await getTranscript(callId)
-        
-        if (result.success) {
-          setMessages(result.data)
-        } else {
-          setError(result.error ?? 'Unknown error')
+        if (result.success && result.data && result.data.messages) {
+          setMessages(result.data.messages as unknown as Message[])
+        } else if (!result.success && result.error) {
+          setError(result.error)
         }
       } catch (error) {
         setError('Failed to fetch transcript')
-        console.error('Error fetching transcript:', error instanceof Error ? error.message : error)
+        console.error('Error fetching transcript:', error)
       } finally {
         setIsLoading(false)
       }

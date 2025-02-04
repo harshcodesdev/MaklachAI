@@ -78,17 +78,18 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
   const [currentTime, setCurrentTime] = useState(0)
   const [callDetails, setCallDetails] = useState<CallDetails | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const id = params.id
 
   useEffect(() => {
     async function fetchCallDetails() {
       try {
-        const result = await getCallHistory(params.id)
+        const result = await getCallHistory(id)
         if (result.success && result.data) {
           const callDetailsData: CallDetails = {
             ...result.data,
             metrics: {
               ...result.data.metrics,
-              customerSentiment: result.data.metrics.customerSentiment as 'Positive' | 'Neutral' | 'Negative'
+              customerSentiment: result.data.metrics?.customerSentiment as 'Positive' | 'Neutral' | 'Negative'
             }
           }
           setCallDetails(callDetailsData)
@@ -103,7 +104,7 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
     }
 
     fetchCallDetails()
-  }, [params.id])
+  }, [id])
 
   const handlePlayPause = () => {
     setIsPlaying(!isPlaying)
@@ -317,17 +318,17 @@ export default function CallDetailsPage({ params }: { params: { id: string } }) 
                       </CardContent>
                     </Card>
 
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Call Timeline</CardTitle>
-                      </CardHeader>
-                      <CardContent>
+                    {/* <Card> */}
+                      {/* <CardHeader> */}
+                        {/* <CardTitle>Call Timeline</CardTitle> */}
+                      {/* </CardHeader> */}
+                      {/* <CardContent> */}
                         {/* Add timeline visualization here */}
-                        <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                          Timeline visualization would go here
-                        </div>
-                      </CardContent>
-                    </Card>
+                        {/* <div className="h-[300px] flex items-center justify-center text-muted-foreground"> */}
+                          {/* Timeline visualization would go here */}
+                        {/* </div> */}
+                      {/* </CardContent> */}
+                    {/* </Card> */}
                   </div>
                 </TabsContent>
               </Tabs>
