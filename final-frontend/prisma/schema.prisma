@@ -151,7 +151,7 @@ model CampaignLog {
   timestamp  DateTime @default(now())
 }
 
-model callHistory {
+model CallHistory {
   id             String    @id @default(cuid())
   assistantName  String
   campaignName   String
@@ -161,9 +161,12 @@ model callHistory {
   callStartedAt  DateTime?
   callEndedAt    DateTime?
   callDuration   Int?
-  callSummary    String?
-  transcript     String?
+  callSummary    String?   @db.Text
+  transcript     Json?     // Store transcript as JSON for structured data
   callSid        String?   @unique
+  ultravoxCallId String?   // Store Ultravox call ID
+  shortSummary   String?   @db.Text
+  metrics        Json?     // Store call metrics
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }

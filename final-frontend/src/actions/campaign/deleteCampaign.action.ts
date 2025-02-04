@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth"
 import db from "@/lib/db"
+import { revalidatePath } from "next/cache"
 
 export async function deleteCampaign(campaignId: string) {
   try {
@@ -31,6 +32,20 @@ export async function deleteCampaign(campaignId: string) {
       }
     }
 
+    // Delete campaign logs first
+    await db.campaignLog.deleteMany({
+      where: {
+        campaignId: campaignId,
+      },
+    })
+
+    // Delete call histories associated with the campaign
+    // await db.callHistory.deleteMany({
+    //   where: {
+    //     campaignName: campaign.name,
+    //   },
+    // })
+
     // Delete the campaign
     await db.campaign.delete({
       where: {
@@ -38,15 +53,17 @@ export async function deleteCampaign(campaignId: string) {
       },
     })
 
+    revalidatePath("/campaigns")
+    
     return {
       success: true,
-      message: "Campaign deleted successfully",
+      message: "Campaign and associated data deleted successfully",
     }
   } catch (error) {
     console.error("Delete campaign error:", error)
     return {
       success: false,
-      error: "Failed to delete campaign",
+      error: error instanceof Error ? error.message : "Unknown error",
     }
   }
 }

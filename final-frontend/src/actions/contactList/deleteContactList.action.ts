@@ -23,7 +23,14 @@ export async function deleteContactList(id: string) {
       };
     }
 
-    // If not being used, proceed with deletion
+    // First delete all contacts associated with this list
+    await db.contact.deleteMany({
+      where: {
+        contactListId: id
+      }
+    });
+
+    // Then delete the contact list itself
     await db.contactList.delete({
       where: {
         id: id,
