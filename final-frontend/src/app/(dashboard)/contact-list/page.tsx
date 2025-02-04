@@ -81,8 +81,8 @@ export default function ContactListPage() {
       setLists(data.map(list => ({
         id: list.id,
         name: list.name,
-        description: "", // Add if available in your schema
-        createdAt: new Date().toLocaleString(), // Add if available in your schema
+        description: list.description,
+        createdAt: new Date().toLocaleString(),
         totalContacts: list._count.contacts
       })))
     } catch (error) {

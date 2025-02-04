@@ -224,22 +224,20 @@ export default function CampaignsPage() {
     })
     setIsDialogOpen(true)
   }
-
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setIsLoading(true)
-
+  
     try {
       const formDataToSend = new FormData(event.currentTarget)
-
+  
       const scheduleStart = formDataToSend.get('scheduleStart') as string
       const scheduleEnd = formDataToSend.get('scheduleEnd') as string
-
+  
       if (scheduleStart && scheduleEnd && scheduleStart >= scheduleEnd) {
         throw new Error('End time must be after start time')
       }
-      console.log("campaign Form Data:", formDataToSend);
-
+  
       if (selectedCampaign) {
         // Update existing campaign
         const result = await updateCampaign(selectedCampaign.id, formDataToSend)
@@ -267,7 +265,7 @@ export default function CampaignsPage() {
       } else {
         // Create new campaign
         const result = await createCampaign(formDataToSend)
-
+  
         if (result.success) {
           const newCampaign: Campaign = {
             id: result.campaign!.id,
@@ -293,8 +291,9 @@ export default function CampaignsPage() {
           }
           setCampaigns(prev => [newCampaign, ...prev])
           toast.success("Campaign created successfully!")
+          handleCloseDialog() // Add this line to close the dialog
         } else {
-          toast.error(result.message || "Failed to create campaign")
+          throw new Error(result.message || "Failed to create campaign")
         }
       }
     } catch (error) {

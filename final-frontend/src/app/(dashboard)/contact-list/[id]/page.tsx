@@ -131,12 +131,12 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
-
+  
     try {
       if (!formData.phoneNumber) {
         throw new Error("Phone number is required")
       }
-
+  
       if (editingContact) {
         const result = await updateContact({
           id: editingContact.id,
@@ -147,6 +147,15 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
           setContacts(prev => prev.map(contact => 
             contact.id === editingContact.id ? result.data as Contact : contact
           ))
+          // Close dialog and reset form after successful update
+          setIsAddContactOpen(false)
+          setEditingContact(null)
+          setFormData({
+            name: "",
+            phoneNumber: "",
+            email: "",
+            context: ""
+          })
         } else {
           throw new Error(result.error)
         }
@@ -155,9 +164,17 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
           ...formData,
           contactListId: resolvedParams.id
         })
-       if (result.success) {
+        if (result.success) {
           toast.success("Contact added successfully")
           setContacts(prev => [...prev, result.data as Contact])
+          // Close dialog and reset form after successful creation
+          setIsAddContactOpen(false)
+          setFormData({
+            name: "",
+            phoneNumber: "",
+            email: "",
+            context: ""
+          })
         } else {
           throw new Error(result.error)
         }
@@ -168,7 +185,6 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
       setIsSubmitting(false)
     }
   }
-
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this contact?")) return
 
