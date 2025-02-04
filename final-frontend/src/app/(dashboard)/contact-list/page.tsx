@@ -17,12 +17,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog"
 import {
   Table,
@@ -33,7 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { toast } from "sonner"
-import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react"
+import { Plus, Search, Pencil, Trash2, Loader2, AlertCircle } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
 
@@ -41,6 +42,7 @@ import { getContactLists } from "@/actions/contactList/getContactList.action"
 import { createContactList } from "@/actions/contactList/createContactList.action"
 import { deleteContactList } from "@/actions/contactList/deleteContactList.action"
 import { updateContactList } from "@/actions/contactList/updateContactList.action"
+import { getCampaignsByContactList } from "@/actions/campaign/campaigns.actions"
 
 export interface ListFormData {
   name: string
@@ -57,11 +59,18 @@ export interface ContactList {
   file?: File | null
 }
 
+interface CampaignReference {
+  id: string
+  name: string
+}
+
 export default function ContactListPage() {
   const [lists, setLists] = useState<ContactList[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [isErrorDialogOpen, setIsErrorDialogOpen] = useState(false)
+  const [campaignReferences, setCampaignReferences] = useState<CampaignReference[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [editingList, setEditingList] = useState<ContactList | null>(null)
   const [formData, setFormData] = useState<ListFormData>({
@@ -154,11 +163,17 @@ export default function ContactListPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this contact list?")) {
-      return
-    }
-
     try {
+      // First check if the contact list is being used in any campaigns
+      const campaigns = await getCampaignsByContactList(id)
+      
+      if (campaigns && campaigns.length > 0) {
+        setCampaignReferences(campaigns)
+        setIsErrorDialogOpen(true)
+        return
+      }
+
+      // If not being used, proceed with deletion
       const result = await deleteContactList(id)
       if (result.success) {
         toast.success("Contact list deleted successfully")
@@ -291,6 +306,7 @@ export default function ContactListPage() {
           )}
         </main>
 
+        {/* Create/Edit Dialog */}
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
@@ -334,6 +350,48 @@ export default function ContactListPage() {
                 </Button>
               </div>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Error Dialog */}
+        <Dialog open={isErrorDialogOpen} onOpenChange={setIsErrorDialogOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+              <div className="flex items-center gap-2 text-destructive">
+                <AlertCircle className="h-6 w-6" />
+                <DialogTitle>Unable to Delete Contact List</DialogTitle>
+              </div>
+              <DialogDescription className="pt-4">
+                This contact list cannot be deleted because it's currently being used in the following campaigns:
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="my-4 space-y-3">
+              <div className="rounded-lg border bg-muted/50 p-4">
+                <ul className="space-y-2">
+                  {campaignReferences.map((campaign) => (
+                    <li key={campaign.id} className="flex items-center gap-2">
+                      <div className="h-2 w-2 rounded-full bg-primary"></div>
+                      <Link 
+                        href="/campaigns"
+                        className="text-primary hover:underline"
+                      >
+                        {campaign.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Please remove this contact list from the above campaigns before attempting to delete it.
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsErrorDialogOpen(false)}>
+                Got it
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </SidebarInset>

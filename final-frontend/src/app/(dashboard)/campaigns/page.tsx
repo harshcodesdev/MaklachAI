@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/card"
 import { toast } from "sonner"
 import {
-  RefreshCw, Plus, Search, Play, Pause, Pencil, Loader2
+  RefreshCw, Plus, Search, Play, Pause, Pencil, Loader2, Trash2
 } from "lucide-react"
 import { getAssistants } from "@/actions/assistant/getAssistants.action"
 import { getPhoneNumbers } from "@/actions/user-phone-no/getPhoneNumbers.action"
@@ -39,6 +39,17 @@ import {
 } from "@/actions/campaign/campaigns.actions"
 import { updateCampaign } from "@/actions/campaign/updateCampaign.actions"
 import { startCampaign } from "@/actions/agent/agent.action"
+import { deleteCampaign } from "@/actions/campaign/deleteCampaign.action"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface Campaign {
   id: string
@@ -140,6 +151,9 @@ export default function CampaignsPage() {
     type: "OUTBOUND_CALLS"
   })
   const [filteredCampaigns, setFilteredCampaigns] = useState<Campaign[]>([])
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [campaignToDelete, setCampaignToDelete] = useState<Campaign | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     const loadData = async () => {
@@ -224,6 +238,7 @@ export default function CampaignsPage() {
     })
     setIsDialogOpen(true)
   }
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setIsLoading(true)
@@ -291,7 +306,7 @@ export default function CampaignsPage() {
           }
           setCampaigns(prev => [newCampaign, ...prev])
           toast.success("Campaign created successfully!")
-          handleCloseDialog() // Add this line to close the dialog
+          handleCloseDialog()
         } else {
           throw new Error(result.message || "Failed to create campaign")
         }
@@ -358,6 +373,37 @@ export default function CampaignsPage() {
     }
   }
 
+  const handleDelete = async (campaign: Campaign) => {
+    console.log("Deleting campaign:", campaign)
+    setCampaignToDelete(campaign)
+    setIsDeleteDialogOpen(true)
+  }
+
+
+  const confirmDelete = async () => {
+    console.log("Confirming delete")
+    if (!campaignToDelete) return
+  
+    setIsDeleting(true)
+    try {
+      const result = await deleteCampaign(campaignToDelete.id)  // Just pass the ID directly
+      
+      if (result.success) {
+        setCampaigns(prev => prev.filter(c => c.id !== campaignToDelete.id))
+        toast.success("Campaign deleted successfully")
+        setIsDeleteDialogOpen(false)
+      } else {
+        toast.error(result.error || "Failed to delete campaign")
+      }
+    } catch (error) {
+      toast.error("Failed to delete campaign")
+      console.error("Error deleting campaign:", error)
+    } finally {
+      setIsDeleting(false)
+      setCampaignToDelete(null)
+    }
+  }
+  
   const renderCampaignControls = (campaign: Campaign) => (
     <div className="flex items-center gap-2">
       <Button
@@ -408,12 +454,22 @@ export default function CampaignsPage() {
           )}
         </Button>
       )}
+
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => 
+          handleDelete(campaign)}
+        disabled={campaign.isLoading || campaign.status === 'RUNNING'}
+        className="text-destructive hover:text-destructive"
+      >
+        <Trash2 className="w-4 h-4" />
+      </Button>
     </div>
   )
 
   if (isInitialLoading) {
     return (
-
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -480,14 +536,6 @@ export default function CampaignsPage() {
               <div className="p-4 md:p-6 space-y-4">
                 <div className="flex flex-col md:flex-row justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    {/* <div className="flex items-center gap-2">
-                      <Switch
-                        id="test-mode"
-                        checked={testMode}
-                        onCheckedChange={setTestMode}
-                      />
-                      <Label htmlFor="test-mode">Test Mode</Label>
-                    </div> */}
                     <Button
                       variant="outline"
                       size="sm"
@@ -795,6 +843,35 @@ export default function CampaignsPage() {
             </form>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the campaign
+                "{campaignToDelete?.name}" and remove all associated data.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmDelete}
+                disabled={isDeleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete Campaign"
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SidebarInset>
     </SidebarProvider>
   )

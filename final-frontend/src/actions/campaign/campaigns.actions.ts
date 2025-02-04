@@ -125,3 +125,21 @@ export async function stopCampaign(id: string) {
     return { error: "Failed to stop campaign" };
   }
 }
+
+export async function getCampaignsByContactList(contactListId: string) {
+  try {
+    const campaigns = await db.campaign.findMany({
+      where: {
+        contactListId: contactListId
+      },
+      select: {
+        id: true,
+        name: true
+      }
+    })
+    return campaigns
+  } catch (error) {
+    console.error("Error fetching campaigns by contact list:", error)
+    throw error
+  }
+}
