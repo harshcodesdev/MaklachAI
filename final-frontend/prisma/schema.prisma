@@ -71,7 +71,7 @@ model contact {
   context     String?
 
   contactListId String?
-  contactList   contactList? @relation(fields: [contactListId], references: [id])
+  contactList   contactList? @relation(fields: [contactListId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
