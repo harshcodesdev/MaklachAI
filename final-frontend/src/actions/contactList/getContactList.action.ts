@@ -18,6 +18,7 @@ export async function getContactLists() {
       select: {
         id: true,
         name: true,
+        description: true,
         _count: {
           select: { contacts: true },
         },

@@ -326,8 +326,8 @@ export default function AssistantsPage() {
                   Create Assistant
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px]">
-                <DialogHeader>
+              <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
                   <DialogTitle>
                     {selectedAssistant ? "Edit Assistant" : "Create New Assistant"}
                   </DialogTitle>
