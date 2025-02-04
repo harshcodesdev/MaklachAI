@@ -238,6 +238,7 @@ export default function CampaignsPage() {
       if (scheduleStart && scheduleEnd && scheduleStart >= scheduleEnd) {
         throw new Error('End time must be after start time')
       }
+      console.log("campaign Form Data:", formDataToSend);
 
       if (selectedCampaign) {
         // Update existing campaign
