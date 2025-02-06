@@ -319,16 +319,22 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Action</TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>Phone Number</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Context</TableHead>
+                      <TableHead>Action</TableHead>
+
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredContacts.map((contact) => (
                       <TableRow key={contact.id}>
+                 
+                        <TableCell>{contact.name}</TableCell>
+                        <TableCell>{contact.phoneNumber}</TableCell>
+                        <TableCell>{contact.email}</TableCell>
+                        <TableCell>{contact.context}</TableCell>
                         <TableCell>
                           <div className="flex gap-2">
                             <Button
@@ -356,10 +362,6 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
                             </Button>
                           </div>
                         </TableCell>
-                        <TableCell>{contact.name}</TableCell>
-                        <TableCell>{contact.phoneNumber}</TableCell>
-                        <TableCell>{contact.email}</TableCell>
-                        <TableCell>{contact.context}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

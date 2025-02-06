@@ -50,6 +50,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { timezones } from "@/lib/timezone"
+import { formatTimeInTimezone } from "@/lib/timezone"
 
 interface Campaign {
   id: string
@@ -616,10 +618,11 @@ export default function CampaignsPage() {
                               <div className="text-sm">
                                 <p>Max Attempts: {campaign.maxAttempts}</p>
                                 <p>Calls Per Day: {campaign.callsPerDay}</p>
-                                {campaign.scheduleStart && (
-                                  <p>Time: {new Date(campaign.scheduleStart).toLocaleTimeString()} - {campaign.scheduleEnd ? new Date(campaign.scheduleEnd).toLocaleTimeString() : 'N/A'}</p>
+                                {campaign.scheduleStart && campaign.scheduleEnd && (
+                                  <p>
+                                    Time: {formatTimeInTimezone(campaign.scheduleStart, campaign.timezone)} - {formatTimeInTimezone(campaign.scheduleEnd, campaign.timezone)} ({campaign.timezone})
+                                  </p>
                                 )}
-                                <p>Timezone: {campaign.timezone}</p>
                               </div>
                             </div>
                           </div>
@@ -811,13 +814,16 @@ export default function CampaignsPage() {
                       <SelectValue placeholder="Select timezone" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="UTC">UTC</SelectItem>
-                      <SelectItem value="America/New_York">Eastern Time</SelectItem>
-                      <SelectItem value="America/Chicago">Central Time</SelectItem>
-                      <SelectItem value="America/Denver">Mountain Time</SelectItem>
-                      <SelectItem value="America/Los_Angeles">Pacific Time</SelectItem>
+                      {timezones.map((tz) => (
+                        <SelectItem key={tz.id} value={tz.id}>
+                          {tz.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Campaign schedule will run according to this timezone
+                  </p>
                 </div>
               </div>
 

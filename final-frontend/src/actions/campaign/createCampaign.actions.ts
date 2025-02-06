@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth";
 import db from "@/lib/db"
 import { CampaignStatus, CampaignType } from "@prisma/client";
-
+import { formatInTimeZone } from 'date-fns-tz'
 
 export async function createCampaign(formData: FormData) {
   try {
@@ -33,6 +33,35 @@ export async function createCampaign(formData: FormData) {
       throw new Error("Missing required fields");
     }
 
+    // Convert schedule times to UTC based on selected timezone
+    let utcScheduleStart = null;
+    let utcScheduleEnd = null;
+
+    if (scheduleStart) {
+      // Create a date object for today with the specified time
+      const today = new Date();
+      const [hours, minutes] = scheduleStart.split(':');
+      today.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+      
+      // Convert to UTC while considering the timezone
+      utcScheduleStart =  formatInTimeZone(
+        today,
+        timezone,
+        "yyyy-MM-dd'T'HH:mm:ssXXX"
+      );
+    }
+
+    if (scheduleEnd) {
+      const today = new Date();
+      const [hours, minutes] = scheduleEnd.split(':');
+      today.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+      
+      utcScheduleEnd = formatInTimeZone(
+        today,
+        timezone,
+        "yyyy-MM-dd'T'HH:mm:ssXXX"
+      );    }
+
     // Get contact count from the selected list
     const contactList = await db.contactList.findUnique({
       where: { id: contactListId },
@@ -42,6 +71,7 @@ export async function createCampaign(formData: FormData) {
     if (!contactList) {
       throw new Error("Contact list not found");
     }
+
 
     const campaign = await db.campaign.create({
       data: {
@@ -55,8 +85,8 @@ export async function createCampaign(formData: FormData) {
         status: CampaignStatus.PENDING,
         maxAttempts,
         callsPerDay,
-        scheduleStart: scheduleStart ? new Date(`1970-01-01T${scheduleStart}Z`) : null,
-        scheduleEnd: scheduleEnd ? new Date(`1970-01-01T${scheduleEnd}Z`) : null,
+        scheduleStart: utcScheduleStart,
+        scheduleEnd: utcScheduleEnd,
         timezone,
         totalContacts: contactList._count.contacts,
         logs: {
