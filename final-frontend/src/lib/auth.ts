@@ -1,4 +1,5 @@
 import { v4 as uuid } from "uuid";
+//@ts-ignore
 import { compare } from "bcryptjs";
 import db from "@/lib/db";
 import { PrismaAdapter } from "@auth/prisma-adapter";
@@ -7,10 +8,9 @@ import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { schema } from "../../schema";
 
-const adapter = PrismaAdapter(db);
-
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  adapter,
+  adapter: PrismaAdapter(db),
+  // debug: true,
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -57,27 +57,48 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     error: '/login',
   },
   callbacks: {
-    async signIn({ account, profile }) {
+    async signIn({ user, account, profile, email, credentials }) {
       if (account?.provider === "google") {
-        if (!profile?.email) {
-          return false;
-        }
-        
-        // Check if user exists
-        const user = await db.user.findUnique({
-          where: { email: profile.email },
+        const existingUser = await db.user.findUnique({
+          where: { email: profile?.email! },
+          include: {
+            Account: {
+              where: {
+                provider: "google"
+              }
+            }
+          }
         });
 
-        // If user doesn't exist, create one
-        if (!user) {
-          await db.user.create({
+        // If no user exists, create one
+        if (!existingUser) {
+          return true;
+        }
+
+        // If user exists but doesn't have a Google account linked
+        if (existingUser && existingUser.Account.length === 0) {
+          await db.account.create({
             data: {
-              email: profile.email,
-              name: profile.name,
+              userId: existingUser.id,
+              type: account.type,
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+              access_token: account.access_token,
+              expires_at: account.expires_at,
+              token_type: account.token_type,
+              scope: account.scope,
+              id_token: account.id_token,
             },
           });
+          return true;
+        }
+
+        // If user exists and has a Google account linked
+        if (existingUser && existingUser.Account.length > 0) {
+          return true;
         }
       }
+
       return true;
     },
     async jwt({ token, account, user }) {
