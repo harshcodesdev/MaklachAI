@@ -27,12 +27,16 @@ export async function createAssistant(params: CreateAssistantParams) {
   }
 
   try{
+    console.log("hello",params)
     
   const assistant = await db.assistant.create({
     data: {
       name: params.name,
       goal: params.goal,
       companyName: params.companyName,
+      language:params.language,
+      temprature:params.temprature,
+      maxCallDuration:params.maxCallDuration,
       speakFirst: params.speakFirst,
       systemPrompt: params.systemPrompt,
       model: params.model,

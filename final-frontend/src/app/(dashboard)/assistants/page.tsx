@@ -55,6 +55,9 @@ import { speakFirstType } from "@prisma/client"
 import { createAssistant } from "@/actions/assistant/createAssistant.action"
 import { createCall } from "@/actions/agent/createCall.action"
 import { Voices, availableModels, availableLanguages } from "@/lib/constants"
+import { FileUpload } from "@/components/ui/file-upload"
+import { uploadKnowledgeBase } from "@/actions/assistant/uploadKnowledgeBase.action"
+
 // Updated Assistant interface to match database schema
 interface Assistant {
   id: string
@@ -99,7 +102,7 @@ export default function AssistantsPage() {
 
   const [formData, setFormData] = useState<Partial<Assistant>>(initialFormState);
 
-
+  const [knowledgeBaseFiles, setKnowledgeBaseFiles] = useState<File[]>([])
 
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -172,6 +175,11 @@ export default function AssistantsPage() {
           speakFirst: formData.speakFirst as speakFirstType,
         });
 
+        if (result.success && knowledgeBaseFiles.length > 0) {
+          // Upload knowledge base files for existing assistant
+          await uploadKnowledgeBase(knowledgeBaseFiles, result.data.id)
+        }
+
         if (result.success) {
           setAssistants(prev =>
             prev.map(a => (a.id === selectedAssistant.id ? result.data : a))
@@ -197,6 +205,10 @@ export default function AssistantsPage() {
           maxCallDuration: formData.maxCallDuration || initialFormState.maxCallDuration,
         });
         if (result.success) {
+          if (knowledgeBaseFiles.length > 0) {
+            // Upload knowledge base files for new assistant
+            await uploadKnowledgeBase(knowledgeBaseFiles, result.data.id)
+          }
           setAssistants(prev => [...prev, result.data as Assistant]);
           toast.success("Assistant created successfully");
         } else {
@@ -480,6 +492,19 @@ export default function AssistantsPage() {
                         max={600}
                       />
                     </div>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label>Knowledge Base</Label>
+                    <FileUpload
+                      onFilesSelected={setKnowledgeBaseFiles}
+                      accept=".pdf,.docx"
+                      multiple={true}
+                      loading={isSubmitting}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Upload PDF or DOCX files to provide knowledge base for the assistant
+                    </p>
                   </div>
                 </div>
                 <div className="flex justify-end gap-3">

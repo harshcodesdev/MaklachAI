@@ -93,12 +93,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         icon: ContactIcon,
         isActive: pathname === '/contact-list',
       },
-      {
-        title: "Knowledge Bases",
-        url: "/knowledge-bases",
-        icon: BookOpen,
-        isActive: pathname === '/knowledge-bases',
-      },
+    
       {
         title: "Incoming Calls",
         url: "/incoming-calls",
