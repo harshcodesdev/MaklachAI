@@ -15,7 +15,8 @@ import {
   ListChecks,
   LayoutDashboard,
   LogOut,
-  Loader2
+  Loader2,
+  PhoneIncomingIcon
 } from "lucide-react"
 import { NavMain } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
@@ -97,6 +98,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         url: "/knowledge-bases",
         icon: BookOpen,
         isActive: pathname === '/knowledge-bases',
+      },
+      {
+        title: "Incoming Calls",
+        url: "/incoming-calls",
+        icon: PhoneIncomingIcon,
+        isActive: pathname === '/incoming-calls',
       },
       {
         title: "Campaigns",
