@@ -135,6 +135,8 @@ export async function startCampaign(campaignId: string) {
 
         console.log(`Attempting to call ${contact.phoneNumber}`);
         const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
+        console.log("ultarchjg",ultravoxResponse)
+
 
         if (!ultravoxResponse.joinUrl) {
           await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: No join URL`, "ERROR");
@@ -180,6 +182,45 @@ export async function startCampaign(campaignId: string) {
           console.log(`Call ${call.sid} status: ${callStatus.status}`);
         }
 
+        const options = {
+          method: 'GET',
+          headers: {
+            'X-API-Key': process.env.ULTRAVOX_API_KEY || "",
+            'Accept': 'application/json'
+          }
+        };
+
+        const audioRecordingResponse = await fetch(
+          `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/recording`,
+          options
+        )
+
+        console.log("helh.,",audioRecordingResponse)
+
+          const audioRecordingData = await audioRecordingResponse.json();
+       console.log("audioooooo",audioRecordingData )
+        
+        const transcriptResponse = await fetch(
+          `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/messages`,
+          options
+        );
+        
+        if (transcriptResponse.ok) {
+          const transcriptData = await transcriptResponse.json();
+          // Extract only messages from results
+          const messages = transcriptData.results.map(msg => ({
+            role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
+            text: msg.text || '',
+            timestamp: msg.callStageMessageIndex
+          }));
+          
+          await db.callHistory.update({
+            where: { id: callHistory.id },
+            data: {
+              transcript: JSON.stringify(messages)
+            }
+          });
+        }
         // Update call history with final status
         await db.callHistory.update({
           where: { id: callHistory.id },

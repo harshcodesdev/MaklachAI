@@ -19,6 +19,9 @@ export async function getCallHistory(id: string) {
       return { success: false, error: "Call not found" };
     }
 
+    console.log("cla",call)
+    console.log("id",id)
+
     return {
       success: true,
       data: {
