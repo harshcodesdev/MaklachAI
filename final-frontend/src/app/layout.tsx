@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
-import { SessionProvider } from "next-auth/react";
+import { ClientProvider } from "./client-provider"; // We'll create this
 import { auth } from "../lib/auth";
 
 const geistSans = Geist({
@@ -25,17 +25,17 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const session = await auth()
-
+  const session = await auth();
+  
   return (
     <html lang="en" className="dark">
-      <body
+      <body 
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <SessionProvider session={session}>
+        <ClientProvider session={session}>
           {children}
           <Toaster />
-        </SessionProvider>
+        </ClientProvider>
       </body>
     </html>
   );

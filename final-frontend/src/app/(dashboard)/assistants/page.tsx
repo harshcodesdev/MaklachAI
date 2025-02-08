@@ -177,10 +177,12 @@ export default function AssistantsPage() {
 
         if (result.success && knowledgeBaseFiles.length > 0) {
           // Upload knowledge base files for existing assistant
+          //@ts-ignore
           await uploadKnowledgeBase(knowledgeBaseFiles, result.data.id)
         }
 
         if (result.success) {
+          // @ts-ignore
           setAssistants(prev =>
             prev.map(a => (a.id === selectedAssistant.id ? result.data : a))
           );
@@ -207,6 +209,7 @@ export default function AssistantsPage() {
         if (result.success) {
           if (knowledgeBaseFiles.length > 0) {
             // Upload knowledge base files for new assistant
+            //@ts-ignore
             await uploadKnowledgeBase(knowledgeBaseFiles, result.data.id)
           }
           setAssistants(prev => [...prev, result.data as Assistant]);

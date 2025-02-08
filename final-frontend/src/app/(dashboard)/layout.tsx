@@ -9,16 +9,21 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-
+  
   if (!session?.user) {
     redirect("/login");
   }
 
   return (
-    <SidebarProvider>
-      <SidebarInset>
-        {children}
-      </SidebarInset>
-    </SidebarProvider>
+    <div className="flex h-screen">
+      <AppSidebar />
+      <SidebarProvider>
+        <main className="flex-1">
+          <SidebarInset>
+            {children}
+          </SidebarInset>
+        </main>
+      </SidebarProvider>
+    </div>
   );
 }

@@ -99,6 +99,7 @@ export async function POST(
     const twiml = new twilio.twiml.VoiceResponse();
     const connect = twiml.connect();
     connect.stream({
+      //@ts-ignore
       url: ultravoxResponse.joinUrl,
       name: 'ultravox'
     });

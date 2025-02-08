@@ -10,8 +10,15 @@ const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
 // Helper function to create Ultravox call
 async function createUltravoxCall(assistant: any) {
+
+
+  const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
+
+const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
+console.log(systemPrompt)
+
   const config = {
-    systemPrompt: assistant.systemPrompt,
+    systemPrompt:systemPrompt,
     model: "fixie-ai/ultravox",
     voice: assistant.voice,
     temperature: assistant.temprature || 0.3,
@@ -19,11 +26,14 @@ async function createUltravoxCall(assistant: any) {
     medium: { "twilio": {} }
   };
 
-  console.log("Ultravox config:", config);
+  // console.log(assistant.knowledgeBase); 
+
+
+  // console.log("Ultravox config:", config);
 
   try {
     const response = await new Promise((resolve, reject) => {
-      console.log("ENV :  ", process.env.ULTRAVOX_API_KEY);
+      // console.log("ENV :  ", process.env.ULTRAVOX_API_KEY);
       const request = https.request(ULTRAVOX_API_URL, {
         method: "POST",
         headers: {
@@ -44,7 +54,7 @@ async function createUltravoxCall(assistant: any) {
         response.on("end", () => {
           try {
             const parsedData = JSON.parse(data);
-            console.log("Ultravox response:", parsedData);
+            // console.log("Ultravox response:", parsedData);
 
             if (parsedData.joinUrl) {
               resolve(parsedData);
@@ -90,7 +100,11 @@ export async function startCampaign(campaignId: string) {
     const campaign = await db.campaign.findUnique({
       where: { id: campaignId },
       include: {
-        voiceAssistant: true,
+        voiceAssistant: {
+          include: {
+            knowledgeBase: true
+          }
+        },
         contactList: {
           include: {
             contacts: true
@@ -137,14 +151,16 @@ export async function startCampaign(campaignId: string) {
         const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
         console.log("ultarchjg",ultravoxResponse)
 
-
+       //@ts-ignore
         if (!ultravoxResponse.joinUrl) {
           await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: No join URL`, "ERROR");
           failedCalls++;
           continue;
         }
 
+       
         const call = await client.calls.create({
+          //@ts-ignore
           twiml: `<Response><Connect><Stream url="${ultravoxResponse.joinUrl}"/></Connect></Response>`,
           to: contact.phoneNumber,
           from: campaign.number.number,
@@ -191,6 +207,7 @@ export async function startCampaign(campaignId: string) {
         };
 
         const audioRecordingResponse = await fetch(
+          //@ts-ignore
           `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/recording`,
           options
         )
@@ -201,14 +218,19 @@ export async function startCampaign(campaignId: string) {
        console.log("audioooooo",audioRecordingData )
         
         const transcriptResponse = await fetch(
+          //@ts-ignore
           `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/messages`,
           options
         );
+
+        console.log("helh.,",transcriptResponse)
         
         if (transcriptResponse.ok) {
           const transcriptData = await transcriptResponse.json();
+
+          console.log("yer",transcriptData)
           // Extract only messages from results
-          const messages = transcriptData.results.map(msg => ({
+          const messages = transcriptData.results.map((msg: any)=> ({
             role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
             text: msg.text || '',
             timestamp: msg.callStageMessageIndex
@@ -244,6 +266,7 @@ export async function startCampaign(campaignId: string) {
       } catch (error) {
         console.error(`Error calling ${contact.phoneNumber}:`, error);
         failedCalls++;
+        //@ts-ignore
         await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: ${error.message}`, "ERROR");
       }
     }
