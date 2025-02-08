@@ -149,35 +149,16 @@ export function CallDetailsClient({ initialData }: { initialData: CallDetails })
                     <p className="text-xs text-muted-foreground">{initialData.campaignName}</p>
                   </CardContent>
                 </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Metrics</CardTitle>
-                    <Activity className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{initialData.metrics.intentAccuracy}</div>
-                    <p className="text-xs text-muted-foreground">Intent Accuracy</p>
-                  </CardContent>
-                </Card>
+               
               </div>
 
               <Tabs defaultValue="transcript" className="space-y-4">
                 <TabsList>
                   <TabsTrigger value="transcript">Transcript</TabsTrigger>
-                  <TabsTrigger value="audio">Audio</TabsTrigger>
-                  <TabsTrigger value="analytics">Analytics</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="transcript" className="space-y-4">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Call Summary</CardTitle>
-                      <CardDescription>
-                        {initialData.callSummary}
-                      </CardDescription>
-                    </CardHeader>
-                  </Card>
-
+               
                   <Card>
                     <CardHeader>
                       <CardTitle>Transcript</CardTitle>
@@ -188,84 +169,9 @@ export function CallDetailsClient({ initialData }: { initialData: CallDetails })
                   </Card>
                 </TabsContent>
 
-                <TabsContent value="audio">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Audio Recording</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={handlePlayPause}
-                            >
-                              {isPlaying ? (
-                                <PauseCircle className="h-6 w-6" />
-                              ) : (
-                                <PlayCircle className="h-6 w-6" />
-                              )}
-                            </Button>
-                            <span className="text-sm">00:00 / {initialData.duration}</span>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <Button variant="outline" size="icon">
-                              <Volume2 className="h-4 w-4" />
-                            </Button>
-                            <Button variant="outline">
-                              <Download className="mr-2 h-4 w-4" />
-                              Download Recording
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="h-2 bg-muted rounded-full">
-                          <div
-                            className="h-full bg-primary rounded-full"
-                            style={{ width: `${(currentTime / 100) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
+             
 
-                <TabsContent value="analytics">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Call Metrics</CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="flex justify-between items-center">
-                          <span>Total Turns</span>
-                          <span className="font-bold">{initialData.metrics.totalTurns}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Average Response Time</span>
-                          <span className="font-bold">{initialData.metrics.avgResponseTime}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Intent Accuracy</span>
-                          <span className="font-bold">{initialData.metrics.intentAccuracy}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Customer Sentiment</span>
-                          <span className={`font-bold ${
-                            initialData.metrics.customerSentiment === 'Positive' 
-                              ? 'text-green-600' 
-                              : initialData.metrics.customerSentiment === 'Negative'
-                              ? 'text-red-600'
-                              : 'text-yellow-600'
-                          }`}>
-                            {initialData.metrics.customerSentiment}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                </TabsContent>
+            
               </Tabs>
             </div>
           </div>

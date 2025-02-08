@@ -1,7 +1,8 @@
+// app/(dashboard)/layout.tsx
 import { redirect } from "next/navigation";
-import { AppSidebar } from "@/components/app-sidebar";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { auth } from "@/lib/auth";
+import { DashboardProvider } from "./dashboard-provider";
+import { SidebarInset } from "@/components/ui/sidebar";
 
 export default async function DashboardLayout({
   children,
@@ -15,15 +16,10 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex h-screen">
-      <AppSidebar />
-      <SidebarProvider>
-        <main className="flex-1">
-          <SidebarInset>
-            {children}
-          </SidebarInset>
-        </main>
-      </SidebarProvider>
-    </div>
+    <DashboardProvider>
+      <SidebarInset>
+        {children}
+      </SidebarInset>
+    </DashboardProvider>
   );
 }
