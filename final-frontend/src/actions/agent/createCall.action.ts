@@ -99,18 +99,18 @@ export async function createCall(params: CreateCallParams) {
     });
 
     // Create call history record
-    await db.callHistory.create({
-      data: {
-        assistantName: assistant.name,
-        campaignName: "Direct Call", // Since this is a direct call, not part of a campaign
-        customerNumber: params.phoneNumber,
-        callStartedAt: new Date(),
-        // Other fields will be updated when the call completes
-        transcript: "", // Will be updated after call
-        callSummary: "", // Will be updated after call
-        callAnswered: false, // Will be updated when call is answered
-      }
-    });
+    // await db.callHistory.create({
+    //   data: {
+    //     assistantName: assistant.name,
+    //     campaignName: "Direct Call", // Since this is a direct call, not part of a campaign
+    //     customerNumber: params.phoneNumber,
+    //     callStartedAt: new Date(),
+    //     // Other fields will be updated when the call completes
+    //     transcript: "", // Will be updated after call
+    //     callSummary: "", // Will be updated after call
+    //     callAnswered: false, // Will be updated when call is answered
+    //   }
+    // });
 
     return { 
       success: true, 

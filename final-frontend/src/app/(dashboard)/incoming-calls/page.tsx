@@ -52,8 +52,10 @@ export default function IncomingCallsPage() {
       try {
         // Fetch assistants
         const assistantsResult = await getAssistants()
-        if (assistantsResult.success) {
-          setAssistants(assistantsResult.data)
+
+        console.log(assistantsResult)
+        if (assistantsResult) {
+          setAssistants(assistantsResult)
         } else {
           toast.error("Failed to load assistants")
         }

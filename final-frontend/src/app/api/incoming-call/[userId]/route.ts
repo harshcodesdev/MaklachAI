@@ -62,7 +62,7 @@ export async function POST(
     const user = await db.user.findUnique({
       where: { id: params.userId },
       include: {
-        incomingCallConfig: {
+        IncomingCallConfig: {
           include: {
             assistant: true
           }
@@ -70,7 +70,7 @@ export async function POST(
       }
     });
 
-    if (!user?.incomingCallConfig?.assistant) {
+    if (!user?.IncomingCallConfig?.assistant) {
       throw new Error("No incoming call configuration found");
     }
 
@@ -78,12 +78,12 @@ export async function POST(
     const callSid = request.headers.get('CallSid');
 
     // Create Ultravox call with user's assistant configuration
-    const ultravoxResponse = await createUltravoxCall(user.incomingCallConfig.assistant);
+    const ultravoxResponse = await createUltravoxCall(user.IncomingCallConfig.assistant);
 
     // Create call history record
     await db.callHistory.create({
       data: {
-        assistantName: user.incomingCallConfig.assistant.name,
+        assistantName: user.IncomingCallConfig.assistant.name,
         campaignName: "Incoming Call",
         customerNumber: fromNumber || "unknown",
         callStartedAt: new Date(),

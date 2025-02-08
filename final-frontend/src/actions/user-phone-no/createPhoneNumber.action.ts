@@ -20,6 +20,19 @@ export async function createPhoneNumber(params: CreateAssistantParams) {
   }
 
   try{
+
+  const existingPhoneNumber = await db.phoneNumber.findFirst({
+    where: {
+        number: params.number,
+        user: {
+            id: session.user.id,
+        }
+    }
+  });
+  
+  if (existingPhoneNumber) {
+    throw new Error("Phone number already exists for this user");
+  }
     
   const phoneNumber = await db.phoneNumber.create({
     data: {
@@ -38,7 +51,7 @@ export async function createPhoneNumber(params: CreateAssistantParams) {
   return {success: true, data: phoneNumber};
 }
 catch(error: any){
-    console.error(error);
-    return { success: false, error: error.stack };
+    console.error(error.stack);
+    return { success: false, error: error };
 }
 }
