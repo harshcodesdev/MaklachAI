@@ -236,9 +236,7 @@ export default function ContactListDetailsPage({ params }: { params: Promise<{ i
             </div>
           ) : contacts.length === 0 ? (
             <div className="flex flex-col items-center justify-center min-h-[80vh]">
-              <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mb-6">
-                <img src="/api/placeholder/80/80" alt="Logo" className="w-12 h-12" />
-              </div>
+             
               <h2 className="text-2xl font-semibold bg-gradient-to-r from-blue-500 to-teal-400 bg-clip-text text-transparent">
                 No contacts in this list
               </h2>
