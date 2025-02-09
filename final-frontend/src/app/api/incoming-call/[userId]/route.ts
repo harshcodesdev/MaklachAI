@@ -6,8 +6,13 @@ import db from '@/lib/db';
 const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
 async function createUltravoxCall(assistant: any) {
+  const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
+
+const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
+console.log(systemPrompt)
+
   const config = {
-    systemPrompt: assistant.systemPrompt,
+    systemPrompt: systemPrompt,
     model: "fixie-ai/ultravox",
     voice: assistant.voice,
     temperature: assistant.temprature || 0.3,
@@ -64,7 +69,11 @@ export async function POST(
       include: {
         IncomingCallConfig: {
           include: {
-            assistant: true
+            assistant: {
+              include: {
+                knowledgeBase: true
+              }
+            }
           }
         }
       }

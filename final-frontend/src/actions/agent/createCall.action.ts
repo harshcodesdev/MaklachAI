@@ -11,8 +11,13 @@ interface CreateCallParams {
 }
 
 const createUltravoxCall = async (assistant: any) => {
+  const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
+
+const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
+console.log(systemPrompt)
+
   const config = {
-    systemPrompt: assistant.systemPrompt,
+    systemPrompt: systemPrompt,
     model: assistant.model,
     voice: assistant.voice,
     temperature: assistant.temprature,
@@ -20,7 +25,7 @@ const createUltravoxCall = async (assistant: any) => {
     medium: { "twilio": {} }
   };
 
-  console.log("Ultravox config:", config); // For debugging
+  // console.log("Ultravox config:", config); // For debugging
 
   return new Promise((resolve, reject) => {
     const request = https.request("https://api.ultravox.ai/api/calls", {
@@ -59,16 +64,7 @@ export async function createCall(params: CreateCallParams) {
     // Get assistant details with all configuration
     const assistant = await db.assistant.findUnique({
       where: { id: params.assistantId },
-      select: {
-        id: true,
-        name: true,
-        systemPrompt: true,
-        model: true,
-        voice: true,
-        temprature: true,
-        speakFirst: true,
-        maxCallDuration: true
-      }
+      include: { knowledgeBase: true }
     });
 
     if (!assistant) {
