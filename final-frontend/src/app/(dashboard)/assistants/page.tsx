@@ -57,6 +57,7 @@ import { createCall } from "@/actions/agent/createCall.action"
 import { Voices, availableModels, availableLanguages } from "@/lib/constants"
 import { FileUpload } from "@/components/ui/file-upload"
 import { uploadKnowledgeBase } from "@/actions/assistant/uploadKnowledgeBase.action"
+import { WebCallDialog } from "@/components/web-call-dialog"
 
 // Updated Assistant interface to match database schema
 interface Assistant {
@@ -114,6 +115,8 @@ export default function AssistantsPage() {
   const [selectedAssistantForCall, setSelectedAssistantForCall] = useState<Assistant | null>(null)
   const [phoneNumber, setPhoneNumber] = useState("")
   const [isCallLoading, setIsCallLoading] = useState(false)
+
+  const [isWebCallDialogOpen, setIsWebCallDialogOpen] = useState(false)
 
   useEffect(() => {
 
@@ -282,31 +285,31 @@ export default function AssistantsPage() {
       assistant.goal?.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  const handleInitiateCall = async () => {
-    setIsCallLoading(true);
-    try {
-      if (!selectedAssistantForCall) {
-        throw new Error("No assistant selected");
-      }
+  // const handleInitiateCall = async () => {
+  //   setIsCallLoading(true);
+  //   try {
+  //     if (!selectedAssistantForCall) {
+  //       throw new Error("No assistant selected");
+  //     }
 
-      const result = await createCall({
-        phoneNumber,
-        assistantId: selectedAssistantForCall.id
-      });
+  //     const result = await createCall({
+  //       phoneNumber,
+  //       assistantId: selectedAssistantForCall.id
+  //     });
 
-      if (result.success) {
-        toast.success("Call initiated successfully");
-        setIsCallDialogOpen(false);
-        setPhoneNumber("");
-      } else {
-        throw new Error(result.error);
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to initiate call");
-    } finally {
-      setIsCallLoading(false);
-    }
-  };
+  //     if (result.success) {
+  //       toast.success("Call initiated successfully");
+  //       setIsCallDialogOpen(false);
+  //       setPhoneNumber("");
+  //     } else {
+  //       throw new Error(result.error);
+  //     }
+  //   } catch (error) {
+  //     toast.error(error instanceof Error ? error.message : "Failed to initiate call");
+  //   } finally {
+  //     setIsCallLoading(false);
+  //   }
+  // };
 
   return (
     <SidebarProvider>
@@ -581,7 +584,7 @@ export default function AssistantsPage() {
                           size="sm"
                           onClick={() => {
                             setSelectedAssistantForCall(assistant);
-                            setIsCallDialogOpen(true);
+                            setIsWebCallDialogOpen(true);
                           }}
                         >
                           <MessageSquare className="mr-2 h-4 w-4" />
@@ -647,7 +650,7 @@ export default function AssistantsPage() {
           )}
         </div>
 
-        <Dialog open={isCallDialogOpen} onOpenChange={setIsCallDialogOpen}>
+        {/* <Dialog open={isCallDialogOpen} onOpenChange={setIsCallDialogOpen}>
           <DialogContent className="sm:max-w-[400px]">
             <DialogHeader>
               <DialogTitle>Make a Demo Call</DialogTitle>
@@ -697,7 +700,13 @@ export default function AssistantsPage() {
               </Button>
             </div>
           </DialogContent>
-        </Dialog>
+        </Dialog> */}
+
+        <WebCallDialog
+          isOpen={isWebCallDialogOpen}
+          onClose={() => setIsWebCallDialogOpen(false)}
+          assistant={selectedAssistantForCall!}
+        />
       </SidebarInset>
     </SidebarProvider>
   )
