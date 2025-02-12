@@ -26,6 +26,8 @@ model User {
   Account            Account[]
   Session            Session[]
   IncomingCallConfig IncomingCallConfig?
+  credits            Float               @default(20) // Credits for voice calls (1 credit = 1 minute)
+  CallHistory        CallHistory[]
 
   @@map("users")
 }
@@ -88,7 +90,7 @@ model Assistant {
   updatedAt          DateTime             @updatedAt
   Campaign           Campaign[]
   IncomingCallConfig IncomingCallConfig[]
-    knowledgeBase KnowledgeBase[]
+  knowledgeBase      KnowledgeBase[]
 }
 
 model PhoneNumber {
@@ -211,11 +213,13 @@ model CallHistory {
   callSummary    String?   @db.Text
   transcript     Json? // Store transcript as JSON for structured data
   callSid        String?   @unique
-  ultravoxCallId String? // Store Ultravox call ID
+  ultravoxCallId String?   @unique
   shortSummary   String?   @db.Text
   metrics        Json? // Store call metrics
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id])
 }
 
 model IncomingCallConfig {
@@ -227,7 +231,6 @@ model IncomingCallConfig {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
-
 
 model KnowledgeBase {
   id          String    @id @default(cuid())

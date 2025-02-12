@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "users" ADD COLUMN     "credits" DOUBLE PRECISION NOT NULL DEFAULT 20;

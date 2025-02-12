@@ -1,6 +1,7 @@
 import { getDashboardStats } from "@/actions/dashboard/getDashboardStats.action";
 import { AppSidebar } from "@/components/app-sidebar";
 import { auth } from "@/lib/auth";
+import db from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Phone, Users, Clock, Activity } from "lucide-react";
 import {
@@ -17,11 +18,16 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { CreditsDisplay } from "@/components/credits-display";
 
 export default async function DashboardPage() {
   const session = await auth();
   const statsResult = await getDashboardStats();
   const stats = statsResult.success ? statsResult.data : null;
+  const user = await db.user.findUnique({
+    where: { id: session?.user?.id },
+    select: { credits: true }
+  });
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -49,6 +55,11 @@ export default async function DashboardPage() {
         </header>
 
         <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+          <div className="flex items-center justify-between mb-8">
+            <h1 className="text-2xl font-bold">Dashboard</h1>
+            <CreditsDisplay initialCredits={user?.credits || 0} />
+          </div>
+
           <h1 className="text-5xl font-extrabold text-transparent bg-clip-text bg-primary/90 p-4">
             {getGreeting()}{" "}
             <span className="text-4xl font-semibold text-gray-900 dark:text-white ml-2">
@@ -65,8 +76,7 @@ export default async function DashboardPage() {
               <CardContent>
                 <div className="text-2xl font-bold">{stats?.totalCalls || 0}</div>
                 <p className="text-xs text-muted-foreground">
-                  {stats?.percentageChange > 0 ? "+" : ""}
-                  {stats?.percentageChange}% from last month
+                  {stats?.percentageChange ? (parseFloat(stats.percentageChange) > 0 ? "+" : "") + stats.percentageChange + "%" : "0%"}
                 </p>
               </CardContent>
             </Card>

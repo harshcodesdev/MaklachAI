@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import db from '@/lib/db'
+import { checkAndDeductCredits } from '@/lib/credits'
 
 export async function POST(request: Request) {
   try {
@@ -21,6 +22,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Assistant not found' }, { status: 404 })
     }
 
+    // Check if user has enough initial credits
+    const user = await db.user.findUnique({
+      where: { id: session.user.id },
+      select: { credits: true }
+    })
+
+    if (!user || user.credits < 1) {
+      return NextResponse.json({ success: false, error: 'Insufficient credits' }, { status: 400 })
+    }
+
     // Construct system prompt with knowledge base
     const content = assistant.knowledgeBase.map(item => item.content).join("\n")
     const systemPrompt = assistant.systemPrompt + 
@@ -28,17 +39,23 @@ export async function POST(request: Request) {
       content + 
       `\nYou must respond in ${assistant.language}.`
 
-    // Use assistant's configuration from database
     const ultravoxConfig = {
       systemPrompt,
       model: assistant.model,
       voice: assistant.voice,
       temperature: assistant.temprature,
       firstSpeaker: assistant.speakFirst === 'AGENT' ? "FIRST_SPEAKER_AGENT" : "FIRST_SPEAKER_USER",
+      experimentalSettings: {
+        metadata: {
+          userId: session.user.id // Include userId in metadata
+        }
+      },
       medium: { 
         webRtc: {} 
       }
     }
+
+    await checkAndDeductCredits(session.user.id, 1) // Deduct 1 credit per call
 
     const response = await fetch('https://api.ultravox.ai/api/calls', {
       method: 'POST',
@@ -56,9 +73,21 @@ export async function POST(request: Request) {
       throw new Error(data.detail || 'Failed to create call')
     }
 
+    // Store the call details in your database
+    // await db.callHistory.create({
+    //   data: {
+    //     assistantName: assistant.name,
+    //     customerNumber: "web-call",
+    //     ultravoxCallId: data.callId,
+    //     callStartedAt: new Date(),
+    //     userId: session.user.id,
+    //     campaignName: "web-call"
+    //   }
+    // })
+
     return NextResponse.json({ success: true, data })
   } catch (error: any) {
-    console.error('Create web call error:', error)
+    console.error('Create web call error:', error.stack)
     return NextResponse.json(
       { success: false, error: error.message || 'Failed to create call' },
       { status: 500 }

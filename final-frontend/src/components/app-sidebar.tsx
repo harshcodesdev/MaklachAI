@@ -43,6 +43,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { CreditsDisplay } from "@/components/credits-display"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session, status } = useSession()
@@ -114,11 +115,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       },
     ],
     additionalLinks: [
-      {
-        name: "Support",
-        url: "/support",
-        icon: Users,
-      },
       {
         name: "Pricing",
         url: "/pricing",
