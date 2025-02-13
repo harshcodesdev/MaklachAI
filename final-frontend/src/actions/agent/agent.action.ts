@@ -5,6 +5,7 @@ import db from "@/lib/db";
 import twilio from "twilio";
 import https from "https";
 import { CampaignStatus, CampaignType } from "@prisma/client";
+import { checkAndDeductCredits } from "@/lib/credits";
 
 const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
@@ -206,16 +207,16 @@ export async function startCampaign(campaignId: string) {
           }
         };
 
-        const audioRecordingResponse = await fetch(
-          //@ts-ignore
-          `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/recording`,
-          options
-        )
+        // const audioRecordingResponse = await fetch(
+        //   //@ts-ignore
+        //   `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/recording`,
+        //   options
+        // )
 
-        console.log("helh.,",audioRecordingResponse)
+        // console.log("helh.,",audioRecordingResponse)
 
-          const audioRecordingData = await audioRecordingResponse.json();
-       console.log("audioooooo",audioRecordingData )
+          // const audioRecordingData = await audioRecordingResponse.json();
+      //  console.log("audioooooo",audioRecordingData )
         
         const transcriptResponse = await fetch(
           //@ts-ignore
@@ -251,6 +252,8 @@ export async function startCampaign(campaignId: string) {
             callDuration: parseInt(callStatus.duration || '0'),
           }
         });
+
+        await checkAndDeductCredits(campaign.voiceAssistant.userId, parseInt(callStatus.duration)/60);
 
         if (callStatus.status === 'completed') {
           successfulCalls++;

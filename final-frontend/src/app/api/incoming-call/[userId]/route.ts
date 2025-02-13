@@ -63,6 +63,12 @@ export async function POST(
   { params }: { params: { userId: string } }
 ) {
   try {
+    // Parse the URL-encoded body
+    const body = await request.text();
+    const formData = new URLSearchParams(body);
+    const callSid = formData.get('CallSid');
+    const fromNumber = formData.get('From');
+
     // Get user's incoming call configuration
     const user = await db.user.findUnique({
       where: { id: params.userId },
@@ -83,13 +89,10 @@ export async function POST(
       throw new Error("No incoming call configuration found");
     }
 
-    const fromNumber = request.headers.get('From');
-    const callSid = request.headers.get('CallSid');
-
-    // Create Ultravox call with user's assistant configuration
+    // Create Ultravox call
     const ultravoxResponse = await createUltravoxCall(user.IncomingCallConfig.assistant);
 
-    // Create call history record
+    // Create call history record with CallSid from body
     await db.callHistory.create({
       data: {
         assistantName: user.IncomingCallConfig.assistant.name,
@@ -97,7 +100,8 @@ export async function POST(
         customerNumber: fromNumber || "unknown",
         callStartedAt: new Date(),
         callSid: callSid || undefined,
-        callAnswered: true,
+        callAnswered: false,
+        userId: params.userId,
         transcript: "",
         callSummary: "",
         callDuration: 0
@@ -110,7 +114,8 @@ export async function POST(
     connect.stream({
       //@ts-ignore
       url: ultravoxResponse.joinUrl,
-      name: 'ultravox'
+      name: 'ultravox',
+      statusCallback: `${process.env.NEXT_PUBLIC_APP_URL}/api/call-status`
     });
 
     return new NextResponse(twiml.toString(), {
