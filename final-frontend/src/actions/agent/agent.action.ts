@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 import twilio from "twilio";
 import https from "https";
+export const maxDuration = 60; // This function can run for a maximum of 5 seconds
 import { CampaignStatus, CampaignType } from "@prisma/client";
 import { checkAndDeductCredits } from "@/lib/credits";
 
