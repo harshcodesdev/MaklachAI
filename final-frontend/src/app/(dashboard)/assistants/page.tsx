@@ -344,7 +344,7 @@ export default function AssistantsPage() {
                   Create Assistant
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+              <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto scrollbar-none">
               <DialogHeader>
                   <DialogTitle>
                     {selectedAssistant ? "Edit Assistant" : "Create New Assistant"}
@@ -354,7 +354,7 @@ export default function AssistantsPage() {
                   </DialogDescription>
                 </DialogHeader>
 
-                <div className="grid gap-4 py-4">
+                <div className="grid gap-4 py-4 overflow-y-auto scrollbar-none">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                       <Label htmlFor="name">Assistant Name</Label>

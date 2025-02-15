@@ -799,8 +799,8 @@ export default function CampaignsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="OUTBOUND_CALLS">Outbound Calls</SelectItem>
-                      <SelectItem value="SMS">SMS</SelectItem>
-                      <SelectItem value="MIXED">Mixed (Calls & SMS)</SelectItem>
+                      {/* <SelectItem value="SMS">SMS</SelectItem>
+                      <SelectItem value="MIXED">Mixed (Calls & SMS)</SelectItem> */}
                     </SelectContent>
                   </Select>
                 </div>

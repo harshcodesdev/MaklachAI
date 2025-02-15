@@ -141,11 +141,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" className="scrollbar-none" {...props}>
       <SidebarHeader>
         <TeamSwitcher teams={navigationData.teams} />
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="scrollbar-none">
         <NavMain items={navigationData.navMain} />
         <NavProjects
           projects={navigationData.additionalLinks}

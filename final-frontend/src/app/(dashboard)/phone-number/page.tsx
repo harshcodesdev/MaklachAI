@@ -166,14 +166,14 @@ export default function PhoneNumbersPage() {
             </Breadcrumb>
           </div>
           <div className="ml-auto flex items-center gap-4 pr-4">
-            {phoneNumbers.length > 0 && (
+            {phoneNumbers.length == 0 && !isLoading  && (
               <Button 
                 variant="outline" 
                 className="gap-2"
                 onClick={() => window.open('https://www.twilio.com/en-us', '_blank')}
               >
                 <ExternalLink size={16} />
-                HOW TO BUY A NUMBER
+                BUY A NUMBER
               </Button>
             )}
             <Button 
