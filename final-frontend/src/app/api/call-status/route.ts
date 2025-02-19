@@ -1,18 +1,18 @@
-import { NextResponse } from 'next/server';
-import db from '@/lib/db';
+import { NextResponse } from "next/server";
+import db from "@/lib/db";
+
+const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const streamEvent = formData.get('StreamEvent');
     const callSid = formData.get('CallSid');
-    const timestamp = formData.get('Timestamp');
 
     if (!callSid) {
       return new NextResponse('Missing CallSid', { status: 400 });
     }
 
-    // First find the call record
+    // Find the call record
     const callRecord = await db.callHistory.findFirst({
       where: { callSid: callSid as string }
     });
@@ -22,46 +22,59 @@ export async function POST(request: Request) {
       return new NextResponse('Call record not found', { status: 404 });
     }
 
-    switch (streamEvent) {
-      case 'stream-started':
-        await db.callHistory.update({
-          where: { id: callRecord.id }, // Use record's ID instead of callSid
-          data: {
-            callStartedAt: new Date(timestamp as string),
-            callAnswered: true
-          }
-        });
-        break;
+    // Fetch transcript from Ultravox
+    const options = {
+      method: 'GET',
+      headers: {
+        'X-API-Key': process.env.ULTRAVOX_API_KEY!,
+        'Content-Type': 'application/json',
+      },
+    };
 
-      case 'stream-stopped':
-        if (callRecord.callStartedAt && callRecord.userId) {
-          const startTime = new Date(callRecord.callStartedAt);
-          const endTime = new Date(timestamp as string);
-          const durationInSeconds = (endTime.getTime() - startTime.getTime()) / 1000;
-          const durationInMinutes = durationInSeconds / 60;
-          const creditsToDeduct = Math.ceil(durationInMinutes * 4) / 4;
+    const transcriptResponse = await fetch(
+      `${ULTRAVOX_API_URL}/${callRecord.ultravoxCallId}/messages`,
+      options
+    );
 
-          await Promise.all([
-            db.user.update({
-              where: { id: callRecord.userId },
-              data: {
-                credits: { decrement: creditsToDeduct }
-              }
-            }),
-            db.callHistory.update({
-              where: { id: callRecord.id }, // Use record's ID instead of callSid
-              data: {
-                callEndedAt: endTime,
-                callDuration: durationInSeconds
-              }
-            })
-          ]);
-
-          console.log(`Call ended. Duration: ${durationInMinutes}min, Deducted: ${creditsToDeduct} credits`);
-        }
-        break;
+    let messages = [];
+    if (transcriptResponse.ok) {
+      const transcriptData = await transcriptResponse.json();
+      console.log("transcriptData", transcriptData);
+      messages = transcriptData.results.map((msg: any) => ({
+        role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
+        text: msg.text || '',
+        timestamp: msg.callStageMessageIndex
+      }));
     }
+    console.log("messages", messages);
+    // Calculate duration and update call history
+    const endTime = new Date();
+    const durationInSeconds = Math.floor(
+      (endTime.getTime() - callRecord.callStartedAt!.getTime()) / 1000
+    );
+    const durationInMinutes = durationInSeconds / 60;
+    const creditsToDeduct = Math.ceil(durationInMinutes * 4) / 4;
 
+    // Update both user credits and call history
+    await Promise.all([
+      db.user.update({
+        where: { id: callRecord.userId! },
+        data: {
+          credits: { decrement: creditsToDeduct }
+        }
+      }),
+      db.callHistory.update({
+        where: { id: callRecord.id },
+        data: {
+          callEndedAt: endTime,
+          callDuration: durationInSeconds,
+          transcript: JSON.stringify(messages),
+          callAnswered: true
+        }
+      })
+    ]);
+
+    console.log(`Call ended. Duration: ${durationInMinutes}min, Deducted: ${creditsToDeduct} credits`);
     return new NextResponse('OK');
   } catch (error) {
     console.error("Call status webhook error:", error);

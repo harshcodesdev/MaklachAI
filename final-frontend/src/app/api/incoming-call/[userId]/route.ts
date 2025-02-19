@@ -10,14 +10,14 @@ async function createUltravoxCall(assistant: any) {
 
 const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
 console.log(systemPrompt)
-
   const config = {
     systemPrompt: systemPrompt,
     model: "fixie-ai/ultravox",
     voice: assistant.voice,
     temperature: assistant.temprature || 0.3,
     firstSpeaker: assistant.speakFirst === 'AGENT' ? "FIRST_SPEAKER_AGENT" : "FIRST_SPEAKER_USER",
-    medium: { "twilio": {} }
+    medium: { "twilio": {} },
+    transcriptOptional: false,
   };
 
   try {
@@ -63,15 +63,19 @@ export async function POST(
   { params }: { params: { userId: string } }
 ) {
   try {
-    // Parse the URL-encoded body
+    // Parse the URL-encoded body first
     const body = await request.text();
     const formData = new URLSearchParams(body);
     const callSid = formData.get('CallSid');
     const fromNumber = formData.get('From');
+    const userId = params.userId; // Store userId at the start
+
+    console.log("CallSid from form:", callSid);
+    console.log("From number:", fromNumber);
 
     // Get user's incoming call configuration
     const user = await db.user.findUnique({
-      where: { id: params.userId },
+      where: { id: userId }, // Use stored userId
       include: {
         IncomingCallConfig: {
           include: {
@@ -91,22 +95,26 @@ export async function POST(
 
     // Create Ultravox call
     const ultravoxResponse = await createUltravoxCall(user.IncomingCallConfig.assistant);
+    console.log("Ultravox response:", ultravoxResponse);
 
-    // Create call history record with CallSid from body
-    await db.callHistory.create({
+    // Create call history record
+    const callHistory = await db.callHistory.create({
       data: {
         assistantName: user.IncomingCallConfig.assistant.name,
         campaignName: "Incoming Call",
         customerNumber: fromNumber || "unknown",
         callStartedAt: new Date(),
-        callSid: callSid || undefined,
+        callSid: callSid!, // Make sure CallSid is saved
+        ultravoxCallId: ultravoxResponse.callId, // Save Ultravox call ID
         callAnswered: false,
-        userId: params.userId,
+        userId: userId, // Use stored userId
         transcript: "",
         callSummary: "",
         callDuration: 0
       }
     });
+
+    console.log("Created call history:", callHistory);
 
     // Generate TwiML response
     const twiml = new twilio.twiml.VoiceResponse();
@@ -115,7 +123,7 @@ export async function POST(
       //@ts-ignore
       url: ultravoxResponse.joinUrl,
       name: 'ultravox',
-      statusCallback: `${process.env.NEXT_PUBLIC_APP_URL}/api/call-status`
+      statusCallback: `https://criterion-fiji-voted-wallpaper.trycloudflare.com/api/call-status`
     });
 
     return new NextResponse(twiml.toString(), {

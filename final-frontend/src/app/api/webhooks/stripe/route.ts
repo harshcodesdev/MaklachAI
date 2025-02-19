@@ -56,8 +56,8 @@ export async function POST(req: Request) {
     }
 
     return new NextResponse(null, { status: 200 })
-  } catch (error) {
-    console.error('Error processing webhook:', error)
+  } catch (error: any) {
+    console.error('Error processing webhook:', error.stack)
     return new NextResponse('Webhook handler failed', { status: 500 })
   }
 } 
