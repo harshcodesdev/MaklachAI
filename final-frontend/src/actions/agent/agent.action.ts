@@ -225,18 +225,23 @@ export async function startCampaign(campaignId: string) {
           options
         );
 
-        console.log("helh.,",transcriptResponse)
-        
+        console.log("Transcript response:", transcriptResponse);
+
         if (transcriptResponse.ok) {
           const transcriptData = await transcriptResponse.json();
+          console.log("Raw transcript data:", transcriptData);
 
-          console.log("yer",transcriptData)
-          // Extract only messages from results
-          const messages = transcriptData.results.map((msg: any)=> ({
-            role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
-            text: msg.text || '',
-            timestamp: msg.callStageMessageIndex
-          }));
+          // Extract all messages from results, including both agent and user
+          const messages = transcriptData.results
+            .filter((msg: any) => msg.text && msg.text.trim()) // Filter out empty messages
+            .map((msg: any) => ({
+              role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
+              text: msg.text.trim(),
+              timestamp: msg.callStageMessageIndex
+            }))
+            .sort((a: any, b: any) => a.timestamp - b.timestamp); // Sort by timestamp
+
+          console.log("Processed messages:", messages);
           
           await db.callHistory.update({
             where: { id: callHistory.id },
