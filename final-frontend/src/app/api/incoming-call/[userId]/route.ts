@@ -123,7 +123,7 @@ export async function POST(
       //@ts-ignore
       url: ultravoxResponse.joinUrl,
       name: 'ultravox',
-      statusCallback: `https://criterion-fiji-voted-wallpaper.trycloudflare.com/api/call-status`
+      statusCallback: `${process.env.NEXT_PUBLIC_APP_URL}/api/call-status`
     });
 
     return new NextResponse(twiml.toString(), {
