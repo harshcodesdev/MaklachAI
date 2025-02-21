@@ -15,7 +15,7 @@ A modern web application for creating and managing AI assistants with voice call
 
 ```bash
 git clone <repository-url>
-cd Maklach
+cd MaklachAI
 pnpm install
 ```
 
@@ -129,7 +129,7 @@ pnpm start
 ## Project Structure
 
 ```
-Maklach/
+MaklachAI/
 ├── src/
 │   ├── app/              # Next.js app router
 │   ├── components/       # React components
