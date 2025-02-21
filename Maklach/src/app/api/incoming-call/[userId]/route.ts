@@ -124,6 +124,7 @@ export async function POST(
       url: ultravoxResponse.joinUrl,
       name: 'ultravox',
       statusCallback: `${process.env.NEXT_PUBLIC_APP_URL}/api/call-status`
+      // statusCallback: `https://december-promotion-rip-acre.trycloudflare.com/api/call-status`
     });
 
     return new NextResponse(twiml.toString(), {
