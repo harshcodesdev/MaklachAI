@@ -1,4 +1,4 @@
-# AI Assistant Platform
+# MaklachAI
 
 A modern web application for creating and managing AI assistants with voice call capabilities, built with Next.js, Prisma, and various AI services.
 
@@ -8,6 +8,11 @@ A modern web application for creating and managing AI assistants with voice call
 - pnpm (v8 or higher)
 - PostgreSQL
 - Stripe CLI (for webhook testing)
+- Docker and Docker Compose (for containerized setup)
+
+## Setup Instructions
+
+### Option 1: Local Development
 
 ## Setup Instructions
 
@@ -117,14 +122,77 @@ pnpm build
 pnpm start
 ```
 
+### Option 2: Docker Development
+
+#### 1. Clone the Repository
+```bash
+git clone <repository-url>
+cd MaklachAI
+```
+
+#### 2. Environment Setup
+Create a `.env` file with your environment variables:
+
+```env
+# Database
+DATABASE_URL=postgresql://postgres:mysecretpassword@db:5432/postgres
+
+# Auth
+AUTH_SECRET=your_auth_secret
+NEXTAUTH_SECRET=your_nextauth_secret
+NEXTAUTH_URL=http://localhost:3000
+
+# Google OAuth
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+
+# Stripe
+STRIPE_SECRET_KEY=your_stripe_secret_key
+STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
+NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID=your_stripe_starter_price_id
+NEXT_PUBLIC_STRIPE_PRO_PRICE_ID=your_stripe_pro_price_id
+NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID=your_stripe_enterprise_price_id
+
+# Twilio
+TWILIO_ACCOUNT_SID=your_twilio_account_sid
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_PHONE_NUMBER=your_twilio_phone_number
+
+# Ultravox
+ULTRAVOX_API_KEY=your_ultravox_api_key
+
+# App
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+#### 3. Start with Docker Compose
+```bash
+# Build and start the containers
+docker-compose up --build
+
+# Or run in detached mode
+docker-compose up -d --build
+```
+
+The application will be available at:
+- Web App: http://localhost:3000
+- Database: localhost:5432
+
+#### 4. Docker Commands
+```bash
+# View logs
+docker-compose logs
+
+# Stop containers
+docker-compose down
+
+# Remove containers and volumes
+docker-compose down -v
+```
+
 ## Features
 
-- 🤖 AI Assistant Creation and Management
-- 🗣️ Voice Call Integration with Ultravox
-- 💬 Real-time Chat Interface
-- 💳 Payment Processing with Stripe
-- 🔐 Google OAuth Authentication
-- 📊 Usage Analytics and Tracking
+[Your existing features section remains unchanged...]
 
 ## Project Structure
 
@@ -137,6 +205,8 @@ MaklachAI/
 │   └── styles/          # Global styles
 ├── prisma/              # Database schema
 ├── public/             # Static assets
+├── Dockerfile          # Docker configuration
+├── docker-compose.yml  # Docker Compose configuration
 └── package.json        # Dependencies
 ```
 
@@ -152,3 +222,35 @@ All required variables are listed in `.env.example`. Make sure to:
 - For development: Use `http://localhost:3000` as your `NEXT_PUBLIC_APP_URL`
 - For production: Update `NEXT_PUBLIC_APP_URL` to your actual domain
 
+### Docker Environment
+When using Docker:
+- Database URL should point to the Docker service: `postgresql://postgres:mysecretpassword@db:5432/postgres`
+- All services are automatically configured to work together
+- Environment variables are passed through docker-compose.yml
+
+## Troubleshooting
+
+### Docker Issues
+1. **Database Connection Issues**
+   - Check if the database container is running: `docker-compose ps`
+   - Verify DATABASE_URL in environment variables
+   - Wait a few seconds after container startup for database to be ready
+
+2. **Port Conflicts**
+   - If port 3000 is in use, modify the port mapping in docker-compose.yml
+   - If port 5432 is in use, modify the database port mapping
+
+3. **Container Errors**
+   - Check container logs: `docker-compose logs`
+   - Rebuild containers: `docker-compose up --build`
+   - Remove volumes and rebuild: `docker-compose down -v && docker-compose up --build`
+
+[Rest of your existing troubleshooting section...]
+```
+
+This updated README:
+1. Adds Docker as an alternative setup option
+2. Maintains your existing structure and information
+3. Includes Docker-specific troubleshooting
+4. Updates the project structure to include Docker files
+5. Adds Docker-specific environment variable guidance

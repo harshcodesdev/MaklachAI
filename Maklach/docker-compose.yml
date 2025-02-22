@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:mysecretpassword@db:5432/postgres
+      - AUTH_SECRET=myauthsecret
+      - ULTRAVOX_API_KEY=MAl80usM.dWTGqkVD7yI0XMDoHcYSmSwMTz0dcEBm
+      - NEXTAUTH_SECRET=DZU5ePJR1asdYi3JQM/mVLpdjt+WCvpsUPW+K4Mz7/I=
+      - NEXTAUTH_URL=http://localhost:3000
+      - STRIPE_SECRET_KEY=sk_test_51Q2DhDFaLBNWr9g40NAUuy21FXZ9EpFhhyv4aMmMuGb5TGT2H1qNkc45kpqTlGe28tS1t6J1fn6zF8QlGuHTH6vJ00L0BpiFrI
+      - STRIPE_WEBHOOK_SECRET=whsec_b7d8bf9cfaf15aa6c79d849d25ca6f71accf00fbd9bfbf97ca3429e607646689
+      - NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID=price_1Qrj0aFaLBNWr9g4k9qzwxlP
+      - NEXT_PUBLIC_STRIPE_PRO_PRICE_ID=price_1QrjalFaLBNWr9g4kCYEMREG
+      - NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID=price_1QrjcdFaLBNWr9g4aXujhRUP
+      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+      - GOOGLE_CLIENT_ID=1036314693009-07veemsdlie029bh4r0g1hep0ovqh58i.apps.googleusercontent.com
+      - GOOGLE_CLIENT_SECRET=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
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - db
+
+  db:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=mysecretpassword
+      - POSTGRES_DB=postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
