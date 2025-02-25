@@ -55,8 +55,6 @@ export async function POST(request: Request) {
       }
     }
 
-    await checkAndDeductCredits(session.user.id, 1) // Deduct 1 credit per call
-
     const response = await fetch('https://api.ultravox.ai/api/calls', {
       method: 'POST',
       headers: {

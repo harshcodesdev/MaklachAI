@@ -1,8 +1,9 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
 import { Loader2, Mic, MicOff } from "lucide-react"
 import { toast } from "sonner"
+import { deductCredits } from "@/actions/credit/deductCredits.action"
 
 interface WebCallDialogProps {
   isOpen: boolean
@@ -26,6 +27,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
   const [isLoading, setIsLoading] = useState(true)
   const [session, setSession] = useState<any>(null)
   const [isMicActive, setIsMicActive] = useState(false)
+  const [callStartTime, setCallStartTime] = useState<number | null>(null)
 
   // Clear transcript and reset states when dialog closes
   useEffect(() => {
@@ -68,6 +70,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       })
 
       const callDetails = await response.json()
+      console.log(callDetails)
       
       if (!callDetails.success) {
         throw new Error(callDetails.error)
@@ -76,18 +79,15 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       const uvSession = new UltravoxSession({ 
         experimentalMessages: new Set(["debug"]),
         audioContext: new AudioContext(),
-        // audio: {
-        //   enableEchoCancellation: true,
-        //   enableNoiseSuppression: true,
-        //   enableAutoGainControl: true
-        // }
       })
 
       uvSession.addEventListener('status', (e: any) => {
         const newStatus = e.target._status
         setStatus(newStatus)
-        if (newStatus === 'connected') {
+        console.log(newStatus);
+        if (newStatus === 'idle') {
           setIsMicActive(true)
+          setCallStartTime(Date.now())
         }
       })
 
@@ -106,9 +106,9 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       setSession(uvSession)
       setIsLoading(false)
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error initializing call:', error)
-      toast.error('Failed to initialize call')
+      toast.error(error.message)
       onClose()
     }
   }
@@ -118,12 +118,24 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       if (session) {
         await session.leaveCall()
         setSession(null)
+        if (callStartTime) {
+          const callDuration = (Date.now() - callStartTime) / 1000;
+          await deductCredits(callDuration);
+          console.log(`Call duration: ${callDuration} seconds`)
+        }
       }
       onClose()
     } catch (error) {
       console.error('Error ending call:', error)
       toast.error('Failed to end call')
     }
+    // finally{
+    //   // console.log((Date.now() - callStartTime!)/1000.tofix);
+    //   const elapsedTime = Date.now() - callStartTime!
+    //   // console.log((elapsedTime/1000).toFixed(3))
+    //   console.log(Date.now())
+    //   console.log(callStartTime);
+    // }
   }
 
   const toggleMic = () => {
@@ -137,7 +149,6 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          {/* <DialogTitle>Call with {assistant.name}</DialogTitle> */}
           <DialogDescription>
             Speaking with AI Assistant 
           </DialogDescription>
@@ -145,24 +156,9 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
 
         <div className="space-y-4">
           <div className="flex justify-between items-center">
-            <div className="text-sm">
+            <div className="text-sm"></div>
               Status: <span className="font-semibold">{status}</span>
             </div>
-            {/* {!isLoading && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={toggleMic}
-                className={isMicActive ? "bg-green-100" : ""}
-              >
-                {isMicActive ? (
-                  <Mic className="h-4 w-4 mr-2" />
-                ) : (
-                  <MicOff className="h-4 w-4 mr-2" />
-                )}
-                {isMicActive ? "Mic On" : "Mic Off"}
-              </Button>
-            )} */}
           </div>
 
           {isLoading ? (
@@ -184,8 +180,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
               End Call
             </Button>
           </div>
-        </div>
       </DialogContent>
     </Dialog>
-  )
-} 
+   )
+}

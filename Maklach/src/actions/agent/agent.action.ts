@@ -4,23 +4,21 @@ import { revalidatePath } from "next/cache";
 import db from "@/lib/db";
 import twilio from "twilio";
 import https from "https";
-// export const maxDuration = 60; // This function can run for a maximum of 5 seconds
 import { CampaignStatus, CampaignType } from "@prisma/client";
 import { checkAndDeductCredits } from "@/lib/credits";
+import { auth } from "@/lib/auth";
+import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 
 const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 
 // Helper function to create Ultravox call
 async function createUltravoxCall(assistant: any) {
-
-
-  const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
-
-const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
-console.log(systemPrompt)
+  const content = assistant.knowledgeBase.map((item: any) => item.content).join("\n");
+  const systemPrompt = assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
+  console.log(systemPrompt);
 
   const config = {
-    systemPrompt:systemPrompt,
+    systemPrompt: systemPrompt,
     model: "fixie-ai/ultravox",
     voice: assistant.voice,
     temperature: assistant.temprature || 0.3,
@@ -28,14 +26,8 @@ console.log(systemPrompt)
     medium: { "twilio": {} }
   };
 
-  // console.log(assistant.knowledgeBase); 
-
-
-  // console.log("Ultravox config:", config);
-
   try {
     const response = await new Promise((resolve, reject) => {
-      // console.log("ENV :  ", process.env.ULTRAVOX_API_KEY);
       const request = https.request(ULTRAVOX_API_URL, {
         method: "POST",
         headers: {
@@ -56,7 +48,6 @@ console.log(systemPrompt)
         response.on("end", () => {
           try {
             const parsedData = JSON.parse(data);
-            // console.log("Ultravox response:", parsedData);
 
             if (parsedData.joinUrl) {
               resolve(parsedData);
@@ -80,7 +71,7 @@ console.log(systemPrompt)
     });
 
     return response;
-  } catch (error) {
+  } catch (error) { 
     console.error("Ultravox call creation error:", error);
     throw error;
   }
@@ -99,6 +90,13 @@ async function logCampaignEvent(campaignId: string, message: string, level: stri
 
 export async function startCampaign(campaignId: string) {
   try {
+
+    const session = await auth()
+    
+    if (!session?.user?.id) {
+    throw Error(USER_NOT_AUTHENTICATED)
+    };
+
     const campaign = await db.campaign.findUnique({
       where: { id: campaignId },
       include: {
@@ -138,6 +136,10 @@ export async function startCampaign(campaignId: string) {
     let failedCalls = 0;
 
     for (const contact of campaign.contactList.contacts) {
+      let callSid = null;
+      let callHistory = null;
+      let callDuration = 0;
+      
       try {
         const currentStatus = await db.campaign.findUnique({
           where: { id: campaignId },
@@ -149,18 +151,30 @@ export async function startCampaign(campaignId: string) {
           break;
         }
 
+        const userCredits = await db.user.findUnique({
+          where: {
+           id: session.user.id
+          },
+          select: {
+            credits: true
+          }
+        })
+
+        if(userCredits?.credits! < 0.5) {
+          throw new Error("Insufficient credits");
+        }
+
         console.log(`Attempting to call ${contact.phoneNumber}`);
         const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
-        console.log("ultarchjg",ultravoxResponse)
+        console.log("ultarchjg", ultravoxResponse);
 
-       //@ts-ignore
+        //@ts-ignore
         if (!ultravoxResponse.joinUrl) {
           await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: No join URL`, "ERROR");
           failedCalls++;
           continue;
         }
 
-       
         const call = await client.calls.create({
           //@ts-ignore
           twiml: `<Response><Connect><Stream url="${ultravoxResponse.joinUrl}"/></Connect></Response>`,
@@ -171,17 +185,18 @@ export async function startCampaign(campaignId: string) {
           statusCallbackMethod: 'POST'
         });
 
-        console.log(`Created call with SID: ${call.sid}`);
+        callSid = call.sid;
+        console.log(`Created call with SID: ${callSid}`);
 
         // Create call history record
-        const callHistory = await db.callHistory.create({
+        callHistory = await db.callHistory.create({
           data: {
             assistantName: campaign.voiceAssistant.name,
             campaignName: campaign.name,
             customerName: contact.name || "",
             customerNumber: contact.phoneNumber,
             callStartedAt: new Date(),
-            callSid: call.sid,
+            callSid: callSid,
             callAnswered: false,
             transcript: "",
             callSummary: "",
@@ -189,15 +204,36 @@ export async function startCampaign(campaignId: string) {
           }
         });
 
-        // Wait for call to complete
-        let callStatus = await client.calls(call.sid).fetch();
-        while (callStatus.status !== 'completed' && 
-               callStatus.status !== 'failed' && 
-               callStatus.status !== 'no-answer' &&
-               callStatus.status !== 'canceled') {
-          await new Promise(resolve => setTimeout(resolve, 5000)); // Check every 5 seconds
-          callStatus = await client.calls(call.sid).fetch();
-          console.log(`Call ${call.sid} status: ${callStatus.status}`);
+        // Wait for call to complete with better error handling
+        let callStatus = null;
+        let callCompleted = false;
+        let retryCount = 0;
+        const maxRetries = 5;
+        
+        while (!callCompleted && retryCount < maxRetries) {
+          try {
+            await new Promise(resolve => setTimeout(resolve, 5000)); // Check every 5 seconds
+            callStatus = await client.calls(callSid).fetch();
+            console.log(`Call ${callSid} status: ${callStatus.status}`);
+            
+            if (callStatus.status === 'completed' || 
+                callStatus.status === 'failed' || 
+                callStatus.status === 'no-answer' ||
+                callStatus.status === 'canceled') {
+              callCompleted = true;
+              // Save call duration for credit deduction
+              callDuration = parseInt(callStatus.duration || '0');
+            }
+          } catch (fetchError) {
+            retryCount++;
+            console.error(`Error fetching call status (attempt ${retryCount}/${maxRetries}):`, fetchError);
+            // If we've reached max retries, assume call is done to avoid hanging
+            if (retryCount >= maxRetries) {
+              console.log(`Max retries reached for call ${callSid}, proceeding with available data`);
+              callCompleted = true;
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000)); // Wait before retry
+          }
         }
 
         const options = {
@@ -207,66 +243,71 @@ export async function startCampaign(campaignId: string) {
             'Accept': 'application/json'
           }
         };
-
-        // const audioRecordingResponse = await fetch(
-        //   //@ts-ignore
-        //   `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/recording`,
-        //   options
-        // )
-
-        // console.log("helh.,",audioRecordingResponse)
-
-          // const audioRecordingData = await audioRecordingResponse.json();
-      //  console.log("audioooooo",audioRecordingData )
         
-        const transcriptResponse = await fetch(
-          //@ts-ignore
-          `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/messages`,
-          options
-        );
+        // Get transcript data with better error handling
+        try {
+          const transcriptResponse = await fetch(
+            //@ts-ignore
+            `${ULTRAVOX_API_URL}/${ultravoxResponse.callId}/messages`,
+            options
+          );
 
-        console.log("Transcript response:", transcriptResponse);
+          console.log("Transcript response:", transcriptResponse);
 
-        if (transcriptResponse.ok) {
-          const transcriptData = await transcriptResponse.json();
-          console.log("Raw transcript data:", transcriptData);
+          if (transcriptResponse.ok) {
+            const transcriptData = await transcriptResponse.json();
+            console.log("Raw transcript data:", transcriptData);
 
-          // Extract all messages from results, including both agent and user
-          const messages = transcriptData.results
-            .filter((msg: any) => msg.text && msg.text.trim()) // Filter out empty messages
-            .map((msg: any) => ({
-              role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
-              text: msg.text.trim(),
-              timestamp: msg.callStageMessageIndex
-            }))
-            .sort((a: any, b: any) => a.timestamp - b.timestamp); // Sort by timestamp
+            // Extract all messages from results, including both agent and user
+            const messages = transcriptData.results
+              .filter((msg: any) => msg.text && msg.text.trim()) // Filter out empty messages
+              .map((msg: any) => ({
+                role: msg.role === 'MESSAGE_ROLE_AGENT' ? 'assistant' : 'user',
+                text: msg.text.trim(),
+                timestamp: msg.callStageMessageIndex
+              }))
+              .sort((a: any, b: any) => a.timestamp - b.timestamp); // Sort by timestamp
 
-          console.log("Processed messages:", messages);
-          
+            console.log("Processed messages:", messages);
+            
+            if (callHistory) {
+              await db.callHistory.update({
+                where: { id: callHistory.id },
+                data: {
+                  transcript: JSON.stringify(messages)
+                }
+              });
+            }
+          }
+        } catch (transcriptError) {
+          console.error("Error fetching transcript:", transcriptError);
+          // Continue despite transcript error
+        }
+
+        // Update call history with final status if we have it
+        if (callHistory) {
           await db.callHistory.update({
             where: { id: callHistory.id },
             data: {
-              transcript: JSON.stringify(messages)
+              callAnswered: callStatus!.status === 'completed',
+              callDuration: callDuration,
             }
           });
         }
-        // Update call history with final status
-        await db.callHistory.update({
-          where: { id: callHistory.id },
-          data: {
-            callAnswered: callStatus.status === 'completed',
-            callDuration: parseInt(callStatus.duration || '0'),
-          }
-        });
 
-        await checkAndDeductCredits(campaign.voiceAssistant.userId, parseInt(callStatus.duration)/60);
+        // Deduct credits based on call duration regardless of other errors
+        if (callDuration > 0) {
+          const minutesUsed = callDuration / 60;
+          console.log(`Call duration: ${callDuration} seconds (${minutesUsed.toFixed(2)} minutes)`);
+          await checkAndDeductCredits(campaign.voiceAssistant.userId, minutesUsed);
+        }
 
-        if (callStatus.status === 'completed') {
+        if (callStatus && callStatus.status === 'completed') {
           successfulCalls++;
           await logCampaignEvent(campaignId, `Call completed successfully to ${contact.phoneNumber}`, "INFO");
         } else {
           failedCalls++;
-          await logCampaignEvent(campaignId, `Call failed to ${contact.phoneNumber}: ${callStatus.status}`, "ERROR");
+          await logCampaignEvent(campaignId, `Call failed to ${contact.phoneNumber}: ${callStatus ? callStatus.status : 'Unknown status'}`, "ERROR");
         }
 
         // Wait additional 5 seconds before next call
@@ -277,6 +318,17 @@ export async function startCampaign(campaignId: string) {
         failedCalls++;
         //@ts-ignore
         await logCampaignEvent(campaignId, `Failed to call ${contact.phoneNumber}: ${error.message}`, "ERROR");
+        
+        // Still attempt to deduct credits if we have call duration
+        if (callDuration > 0) {
+          try {
+            const minutesUsed = callDuration / 60;
+            console.log(`Attempting to deduct credits for failed call: ${minutesUsed.toFixed(2)} minutes`);
+            await checkAndDeductCredits(campaign.voiceAssistant.userId, minutesUsed);
+          } catch (creditError) {
+            console.error("Failed to deduct credits:", creditError);
+          }
+        }
       }
     }
 
