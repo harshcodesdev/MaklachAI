@@ -1,5 +1,5 @@
-// components/Campaign/CampaignManager.tsx
 "use client";
+import { startCampaign } from "@/actions/agent/agent.action";
 
 import { useState, useEffect } from "react";
 import {
@@ -28,7 +28,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { 
   fetchCampaigns, 
-  startCampaign, 
   pauseCampaign, 
   stopCampaign,
   type Campaign 

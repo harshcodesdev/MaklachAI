@@ -79,7 +79,6 @@ interface Assistant {
 
 // This would come from your API/environment variables
 
-
 export default function AssistantsPage() {
   const [assistants, setAssistants] = useState<Assistant[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -89,7 +88,7 @@ export default function AssistantsPage() {
   const [availableVoices, setAvailableVoices] = useState<any>(Voices);
 
   const initialFormState = {
-    voice: availableVoices[0]?.id || "",  // Use ID instead of name
+    voice: availableVoices[0]?.voiceId || "",  // Use ID instead of name
     language: availableLanguages[0]?.id || "",
     model: availableModels[0]?.name || "",
     maxCallDuration: 180,
@@ -124,7 +123,6 @@ export default function AssistantsPage() {
       const res = await getAssistantVoices();
       setAvailableVoices(res.results);
       // console.log(availableVoices);
-      console.log(res);
 
     }
 
@@ -132,7 +130,7 @@ export default function AssistantsPage() {
       setIsLoading(true)
       try {
         const res = await getAssistants();
-        console.log(res);
+
         if (Array.isArray(res)) {
           setAssistants(res as Assistant[]);
         } else {
@@ -196,7 +194,6 @@ export default function AssistantsPage() {
       } else {
         // Create new assistant
 
-        console.log("formdata",formData)
         const result = await createAssistant({
           name: formData.name,
           goal: formData.goal,
@@ -245,7 +242,6 @@ export default function AssistantsPage() {
     setIsDialogOpen(true);
   };
 
-
   const handleDelete = async (assistant: Assistant) => {
     if (!assistant?.id) return;
 
@@ -269,14 +265,12 @@ export default function AssistantsPage() {
     }
   };
 
-
   // Handler for closing dialog and resetting form
   const handleCloseDialog = () => {
     setIsDialogOpen(false);
     setSelectedAssistant(null);
     setFormData(initialFormState);
   };
-
 
   // Filter assistants based on search term
   const filteredAssistants = assistants.filter(
@@ -562,7 +556,7 @@ export default function AssistantsPage() {
                       )}
                       <div className="flex flex-wrap gap-2 text-sm">
                       <div className="rounded-lg bg-primary/10 px-2 py-1">
-  {availableVoices.find((v: any) => v.id === assistant.voice)?.name || assistant.voice}
+  {availableVoices.find((v: any) => v.voiceId === assistant.voice)?.name || assistant.voice}
 </div>
 
                         <div className="rounded-lg bg-primary/10 px-2 py-1">

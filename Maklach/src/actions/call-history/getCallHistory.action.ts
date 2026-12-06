@@ -7,20 +7,17 @@ import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 export async function getCallHistory(id: string) {
   try {
     const session = await auth();
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return { success: false, error: "Unauthorized" };
     }
 
     const call = await db.callHistory.findUnique({
-      where: { id }
+      where: { id, userId: session.user.id }
     });
 
     if (!call) {
       return { success: false, error: "Call not found" };
     }
-
-    console.log("cla",call)
-    console.log("id",id)
 
     return {
       success: true,

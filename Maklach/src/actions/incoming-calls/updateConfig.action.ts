@@ -15,6 +15,11 @@ export async function updateIncomingCallConfig(params: UpdateConfigParams) {
       throw new Error("Not authenticated")
     }
 
+    const assistant = await db.assistant.findUnique({
+      where: { id: params.assistantId, userId: session.user.id }
+    });
+    if (!assistant) throw new Error("Assistant not found");
+
     await db.incomingCallConfig.upsert({
       where: {
         userId: session.user.id

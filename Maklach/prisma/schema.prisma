@@ -241,3 +241,11 @@ model KnowledgeBase {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
+
+// One grant per paid checkout, including webhook retries.
+model StripeCreditGrant {
+  sessionId String @id
+  userId String
+  credits Float
+  createdAt DateTime @default(now())
+}

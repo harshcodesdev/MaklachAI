@@ -1,256 +1,94 @@
-# MaklachAI
+# Maklach AI
 
-A modern web application for creating and managing AI assistants with voice call capabilities, built with Next.js, Prisma, and various AI services.
+A voice assistant workspace built with Next.js, PostgreSQL, Ultravox, and Twilio. Configure an assistant’s prompt and voice, add document knowledge, manage contact lists, and try conversations in the browser before connecting a phone number.
 
-## Prerequisites
+**Status:** self-hosted application under development. External calling and billing require your own service accounts. This repository is not a hosted service or a published npm package.
 
-- Node.js (v18 or higher)
-- pnpm (v8 or higher)
-- PostgreSQL
-- Stripe CLI (for webhook testing)
-- Docker and Docker Compose (for containerized setup)
+## Run locally
 
-## Setup Instructions
-
-### Option 1: Local Development
-
-## Setup Instructions
-
-### 1. Clone and Install Dependencies
+Use **Node.js 22**, **pnpm 9.15.5**, and **PostgreSQL 16**. Python 3 runs the optional credential check. PDF uploads also need Poppler (`brew install poppler` on macOS or `apt-get install poppler-utils` on Debian/Ubuntu).
 
 ```bash
-git clone <repository-url>
-cd MaklachAI
-pnpm install
-```
-
-### 2. Environment Setup
-
-1. Copy the `.env.example` file to create a new `.env` file:
-```bash
+git clone https://github.com/harshcodesdev/MaklachAI.git
+cd MaklachAI/Maklach
+npm install -g pnpm@9.15.5
+pnpm install --frozen-lockfile
 cp .env.example .env
+openssl rand -base64 32
 ```
 
-2. Update the following variables in your `.env` file:
+Put the generated value in `AUTH_SECRET` in `.env`. Set `DATABASE_URL` for your database. All commands below run from `Maklach/`.
 
-```env
-# Database - Use local PostgreSQL or your preferred database URL
-DATABASE_URL="postgresql://postgres:mysecretpassword@localhost:5432/postgres"
+To use the included database container:
 
-# Auth - Generate random strings for these
-AUTH_SECRET=randomstring
-NEXTAUTH_SECRET="your-random-secret"
-NEXTAUTH_URL=http://localhost:3000
-
-# Google OAuth (See Google OAuth Setup section below)
-GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=GOCSPX-your-secret
-
-# Ultravox API (See Ultravox Setup section below)
-ULTRAVOX_API_KEY='your-ultravox-api-key'
-
-# Stripe Configuration (See Stripe Setup section below)
-STRIPE_SECRET_KEY='sk_test_your_key'
-STRIPE_WEBHOOK_SECRET='whsec_your_webhook_secret'
-
-# Stripe Product Price IDs
-NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID='price_xxx'
-NEXT_PUBLIC_STRIPE_PRO_PRICE_ID='price_xxx'
-NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID='price_xxx'
-
-# App URL
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-### 3. Service Setup
-
-#### Database Setup
 ```bash
-# Start PostgreSQL (if using Docker)
-docker run --name postgres -e POSTGRES_PASSWORD=mysecretpassword -p 5432:5432 -d postgres
-
-# Initialize Prisma
+docker compose up -d db
 pnpm prisma generate
-pnpm prisma db push
+pnpm prisma migrate deploy
+pnpm dev
 ```
 
-#### Google OAuth Setup
-1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. Create a new project
-3. Enable OAuth 2.0 and configure credentials
-4. Add authorized redirect URI: `http://localhost:3000/api/auth/callback/google`
-5. Copy the generated Client ID and Secret to your `.env` file:
-   ```env
-   GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=GOCSPX-your-secret
-   ```
+Open [localhost:3000](http://localhost:3000), choose **Sign Up**, and create an account. In **Assistants**, create an assistant with a prompt, voice, and language. Saving it is the first useful result and does not require Stripe or Twilio. To try a browser call, configure `ULTRAVOX_API_KEY`, restart the server, and allow microphone access. The database assigns new users 20 local application credits; these do not include service-provider credits or waive provider charges.
 
-#### Ultravox Setup
-1. Sign up at [Ultravox.ai](https://ultravox.ai)
-2. Get your API key from the dashboard
-3. Add to `.env`:
-   ```env
-   ULTRAVOX_API_KEY='your-ultravox-api-key'
-   ```
+Stop the development server with Ctrl+C. `docker compose stop db` stops the database while retaining its data.
 
-#### Stripe Setup
-1. Create a [Stripe account](https://stripe.com)
-2. Get your API keys from the dashboard
-3. Create three products with pricing:
-   - Starter Plan
-   - Pro Plan
-   - Enterprise Plan
-4. Copy the price IDs to your `.env`:
-   ```env
-   NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID='price_xxx'
-   NEXT_PUBLIC_STRIPE_PRO_PRICE_ID='price_xxx'
-   NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID='price_xxx'
-   ```
-5. Install Stripe CLI for webhook testing:
-   ```bash
-   stripe listen --forward-to localhost:3000/api/webhooks/stripe
-   ```
+## What’s implemented
 
-### 4. Running the Application
+| Area | Behavior |
+| --- | --- |
+| Assistants | Prompt, voice, language, and model configuration |
+| Knowledge | PDF and DOCX text extraction into assistant context; 10 MB per file |
+| Browser calls | Ultravox WebRTC conversations with live transcript display |
+| Contacts | Contact lists, individual entries, and spreadsheet import |
+| Phone calls | Twilio number configuration, incoming call routing, and outbound campaigns |
+| History | Stored call details and transcripts where the call path records them |
+| Credits | Balance display and Stripe checkout for configured credit packages |
+
+Google login is optional. Set its client ID and secret and register `http://localhost:3000/api/auth/callback/google` as the local callback URL. Email/password signup works without Google credentials.
+
+## Configuration
+
+The authoritative template is [Maklach/.env.example](Maklach/.env.example). Never put real credentials in the template, Compose file, source code, or a public issue.
+
+| Variables | Needed for |
+| --- | --- |
+| `DATABASE_URL`, `AUTH_SECRET` | Database and signed sessions |
+| `NEXTAUTH_URL`, `NEXT_PUBLIC_APP_URL` | Local app URL; set the real external HTTPS URL in deployment |
+| `POSTGRES_PASSWORD` | Included Compose database; keep consistent with the local database URL |
+| `ULTRAVOX_API_KEY` | Voice calls and remote voice/model lists |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google login |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Direct-call action; campaigns use credentials from the dashboard’s phone-number settings |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Optional credit checkout and signed payment webhooks |
+| `NEXT_PUBLIC_STRIPE_*_PRICE_ID` | Starter, Pro, and Enterprise one-time Stripe prices; server grants 100, 500, or 2,000 credits respectively |
+
+Public price IDs are embedded during the production build. Set them before building. Use Stripe test mode first. Forward Stripe events to `/api/webhooks/stripe` and configure the resulting signing secret. Only paid checkouts grant credits; grants are recorded once per checkout session.
+
+Twilio webhooks require a publicly reachable HTTPS URL matching `NEXT_PUBLIC_APP_URL`. Add the Twilio account SID and auth token to the phone-number settings. Incoming voice webhooks use `/api/incoming-call/<user-id>` as shown in the dashboard; the called number must belong to that user. Requests are checked against Twilio signatures. Localhost alone cannot receive provider callbacks.
+
+## Build and containers
 
 ```bash
-# Development
-pnpm dev
-
-# Production build
+pnpm typecheck
+pnpm test
 pnpm build
 pnpm start
 ```
 
-### Option 2: Docker Development
+For the included local container setup, copy and configure `.env` first, then run `docker compose up --build`. The image builds the production app, includes Poppler, and applies migrations before starting. To include checkout buttons, supply the three public Stripe price IDs as Docker build arguments. Secrets belong in runtime environment variables, never build arguments. Compose binds the web and database ports to localhost.
 
-#### 1. Clone the Repository
-```bash
-git clone <repository-url>
-cd MaklachAI
-```
+See [release checks and known limitations](docs/release.md) before exposing the app publicly. See [credential incident response](docs/credential-incident.md) if you received a secret-scanning alert.
 
-#### 2. Environment Setup
-Create a `.env` file with your environment variables:
+## Development
 
-```env
-# Database
-DATABASE_URL=postgresql://postgres:mysecretpassword@db:5432/postgres
+The app lives in `Maklach/`; the repository root contains documentation and checks. `src/app/` holds routes, `src/actions/` server actions, `src/components/` UI, and `prisma/` the schema and migrations. `prisma/migrationssssl/` is an older archive and is not used by Prisma deploy.
 
-# Auth
-AUTH_SECRET=your_auth_secret
-NEXTAUTH_SECRET=your_nextauth_secret
-NEXTAUTH_URL=http://localhost:3000
+From the repository root, run `python3 scripts/check-secrets.py` before committing. This guard reports common literal credentials without printing their values; it complements GitHub/GitGuardian scanning and cannot prove that no secrets exist.
 
-# Google OAuth
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
+Troubleshooting:
 
-# Stripe
-STRIPE_SECRET_KEY=your_stripe_secret_key
-STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
-NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID=your_stripe_starter_price_id
-NEXT_PUBLIC_STRIPE_PRO_PRICE_ID=your_stripe_pro_price_id
-NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID=your_stripe_enterprise_price_id
+- **Database connection fails:** verify PostgreSQL is running and `DATABASE_URL` matches its credentials. The hostname is `localhost` for local development and `db` inside Compose.
+- **PDF extraction fails:** install Poppler and ensure `pdftotext` is on PATH. Scanned PDFs need OCR outside this app.
+- **Calling or checkout fails:** verify the corresponding provider credentials, public callback URL, and provider logs. Blank optional service settings do not enable those features.
+- **Migration fails:** inspect the failure and back up existing databases before changes. Do not delete volumes to resolve a production migration error.
 
-# Twilio
-TWILIO_ACCOUNT_SID=your_twilio_account_sid
-TWILIO_AUTH_TOKEN=your_twilio_auth_token
-TWILIO_PHONE_NUMBER=your_twilio_phone_number
-
-# Ultravox
-ULTRAVOX_API_KEY=your_ultravox_api_key
-
-# App
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-#### 3. Start with Docker Compose
-```bash
-# Build and start the containers
-docker-compose up --build
-
-# Or run in detached mode
-docker-compose up -d --build
-```
-
-The application will be available at:
-- Web App: http://localhost:3000
-- Database: localhost:5432
-
-#### 4. Docker Commands
-```bash
-# View logs
-docker-compose logs
-
-# Stop containers
-docker-compose down
-
-# Remove containers and volumes
-docker-compose down -v
-```
-
-## Features
-
-[Your existing features section remains unchanged...]
-
-## Project Structure
-
-```
-MaklachAI/
-├── src/
-│   ├── app/              # Next.js app router
-│   ├── components/       # React components
-│   ├── lib/             # Utility functions
-│   └── styles/          # Global styles
-├── prisma/              # Database schema
-├── public/             # Static assets
-├── Dockerfile          # Docker configuration
-├── docker-compose.yml  # Docker Compose configuration
-└── package.json        # Dependencies
-```
-
-## Environment Variables Guide
-
-### Required Variables
-All required variables are listed in `.env.example`. Make sure to:
-1. Copy `.env.example` to `.env`
-2. Replace all placeholder values with your actual credentials
-3. Never commit your actual `.env` file to version control
-
-### Development vs Production
-- For development: Use `http://localhost:3000` as your `NEXT_PUBLIC_APP_URL`
-- For production: Update `NEXT_PUBLIC_APP_URL` to your actual domain
-
-### Docker Environment
-When using Docker:
-- Database URL should point to the Docker service: `postgresql://postgres:mysecretpassword@db:5432/postgres`
-- All services are automatically configured to work together
-- Environment variables are passed through docker-compose.yml
-
-## Troubleshooting
-
-### Docker Issues
-1. **Database Connection Issues**
-   - Check if the database container is running: `docker-compose ps`
-   - Verify DATABASE_URL in environment variables
-   - Wait a few seconds after container startup for database to be ready
-
-2. **Port Conflicts**
-   - If port 3000 is in use, modify the port mapping in docker-compose.yml
-   - If port 5432 is in use, modify the database port mapping
-
-3. **Container Errors**
-   - Check container logs: `docker-compose logs`
-   - Rebuild containers: `docker-compose up --build`
-   - Remove volumes and rebuild: `docker-compose down -v && docker-compose up --build`
-
-[Rest of your existing troubleshooting section...]
-```
-
-This updated README:
-1. Adds Docker as an alternative setup option
-2. Maintains your existing structure and information
-3. Includes Docker-specific troubleshooting
-4. Updates the project structure to include Docker files
-5. Adds Docker-specific environment variable guidance
+No license file is currently included. The existing footer’s “All Rights Reserved” notice is preserved; public repository access alone does not establish an open-source license.

@@ -1,0 +1,23 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python3 scripts/test_check_secrets.py && python3 scripts/check-secrets.py
+      - run: npm install -g pnpm@9.15.5
+      - run: pnpm install --frozen-lockfile
+        working-directory: Maklach
+      - run: pnpm prisma generate && pnpm typecheck && pnpm test && pnpm build
+        working-directory: Maklach

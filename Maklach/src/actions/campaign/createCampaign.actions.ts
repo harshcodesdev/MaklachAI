@@ -15,8 +15,6 @@ export async function createCampaign(formData: FormData) {
       
     }
 
-    console.log(formData);
-
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
     const assistantId = formData.get("assistantId") as string;
@@ -32,6 +30,13 @@ export async function createCampaign(formData: FormData) {
     if (!name || !assistantId || !numberId || !contactListId) {
       throw new Error("Missing required fields");
     }
+
+    const [ownedAssistant, ownedNumber, ownedList] = await Promise.all([
+      db.assistant.findUnique({ where: { id: assistantId, userId: session.user.id } }),
+      db.phoneNumber.findUnique({ where: { id: numberId, userId: session.user.id } }),
+      db.contactList.findUnique({ where: { id: contactListId, userId: session.user.id } }),
+    ]);
+    if (!ownedAssistant || !ownedNumber || !ownedList) throw new Error("Campaign resources not found");
 
     // Convert schedule times to UTC based on selected timezone
     let utcScheduleStart = null;
@@ -71,7 +76,6 @@ export async function createCampaign(formData: FormData) {
     if (!contactList) {
       throw new Error("Contact list not found");
     }
-
 
     const campaign = await db.campaign.create({
       data: {

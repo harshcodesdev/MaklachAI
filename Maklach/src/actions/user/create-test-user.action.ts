@@ -1,24 +1,5 @@
 "use server";
-import db from "@/lib/db";
-
-async function createTestUser() {
-    try{
-
-        const user = await db.user.create({
-            data: {
-                email: "test@example.com",
-                name: "Test User",
-            },
-        });
-
-        console.log("Test User ID:", user.id);
-       
-        return user;
-        
-    } catch (error: any) {
-    console.log(error);
-    return { error: error.message };
-    }
+// Retired diagnostic action. Never create users outside the signup flow.
+export default async function createTestUser() {
+  return { error: "Test user creation is disabled. Use signup instead." };
 }
-
-export default createTestUser;

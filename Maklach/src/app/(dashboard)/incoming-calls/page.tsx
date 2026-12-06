@@ -53,7 +53,6 @@ export default function IncomingCallsPage() {
         // Fetch assistants
         const assistantsResult = await getAssistants()
 
-        console.log(assistantsResult)
         if (assistantsResult) {
           setAssistants(assistantsResult)
         } else {

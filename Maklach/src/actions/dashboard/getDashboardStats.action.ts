@@ -39,9 +39,7 @@ export async function getDashboardStats() {
         where: {
           AND: [
             {
-              assistantName: {
-                in: assistantNames
-              }
+              userId: session.user.id
             },
             {
               callStartedAt: {
@@ -55,9 +53,7 @@ export async function getDashboardStats() {
       // Get recent calls for user's assistants only
       db.callHistory.findMany({
         where: {
-          assistantName: {
-            in: assistantNames
-          }
+          userId: session.user.id
         },
         orderBy: {
           callStartedAt: 'desc'
@@ -79,9 +75,7 @@ export async function getDashboardStats() {
       where: {
         AND: [
           {
-            assistantName: {
-              in: assistantNames
-            }
+            userId: session.user.id
           },
           {
             callStartedAt: {
@@ -119,9 +113,7 @@ export async function getDashboardStats() {
       where: {
         AND: [
           {
-            assistantName: {
-              in: assistantNames
-            }
+            userId: session.user.id
           },
           {
             callStartedAt: {

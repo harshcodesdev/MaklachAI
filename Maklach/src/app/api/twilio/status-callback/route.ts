@@ -1,9 +1,11 @@
+import { validTwilioWebhook } from "@/lib/twilio-webhook";
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
+    if (!await validTwilioWebhook(request, formData)) return new NextResponse("Forbidden", { status: 403 });
     const callSid = formData.get('CallSid') as string;
     const callStatus = formData.get('CallStatus') as string;
     const duration = formData.get('CallDuration') as string;

@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { DashboardProvider } from "./dashboard-provider";
 import { SidebarInset } from "@/components/ui/sidebar";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function DashboardLayout({
   children,
 }: {

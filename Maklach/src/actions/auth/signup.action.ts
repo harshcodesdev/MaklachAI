@@ -51,8 +51,6 @@ export async function signUp(params: SignUpParams) {
       },
     });
 
-    console.log("User created:", user);
-
     return {
       success: true,
       data: {

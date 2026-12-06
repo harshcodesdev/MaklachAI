@@ -22,7 +22,6 @@ export default function SignUp() {
   });
 
   const user=useSession();
-  console.log(user);
 
   // Redirect to dashboard if already authenticated
   useEffect(() => {
@@ -116,7 +115,7 @@ export default function SignUp() {
   if (status === "unauthenticated") {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Card className="w-[400px]">
+        <Card className="w-full max-w-[400px] mx-4">
           <CardHeader>
             <CardTitle>Create Account</CardTitle>
           </CardHeader>
@@ -133,6 +132,8 @@ export default function SignUp() {
               />
               <Input
                 type="email"
+                aria-label="Email"
+                autoComplete="email"
                 placeholder="Email"
                 value={formData.email}
                 onChange={(e) => handleInputChange("email", e.target.value)}
@@ -142,6 +143,8 @@ export default function SignUp() {
               />
               <Input
                 type="password"
+                aria-label="Password"
+                autoComplete="new-password"
                 placeholder="Password"
                 value={formData.password}
                 onChange={(e) => handleInputChange("password", e.target.value)}
@@ -151,6 +154,8 @@ export default function SignUp() {
               />
               <Input
                 type="password"
+                aria-label="Password"
+                autoComplete="new-password"
                 placeholder="Confirm Password"
                 value={formData.confirmPassword}
                 onChange={(e) => handleInputChange("confirmPassword", e.target.value)}

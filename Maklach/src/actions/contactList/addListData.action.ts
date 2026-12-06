@@ -64,7 +64,6 @@ function validatePhoneNumber(phone: string): boolean {
 export async function addListData(formData: FormData) {
   try {
     const session = await auth();
-  
 
     if (!session?.user?.id) {
       throw Error(USER_NOT_AUTHENTICATED);
@@ -76,6 +75,11 @@ export async function addListData(formData: FormData) {
     if (!file || !contactListId) {
       throw new Error("File and contact list ID are required");
     }
+
+    const list = await db.contactList.findUnique({
+      where: { id: contactListId, userId: session.user.id }
+    });
+    if (!list) throw new Error("Contact list not found");
 
     // Read the Excel file
     const buffer = await file.arrayBuffer();
@@ -145,7 +149,7 @@ export async function addListData(formData: FormData) {
     console.error("Error uploading contacts:", error);
     return {
       success: false,
-      message: error instanceof Error ? error.stack : "Failed to upload contacts",
+      message: error instanceof Error ? error.message : "Failed to upload contacts",
     };
   }
 }

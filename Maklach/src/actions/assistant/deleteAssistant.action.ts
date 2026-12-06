@@ -16,7 +16,6 @@ export async function deleteAssistant(params: DeleteAssistantParams) {
     }
     const session = await auth();
 
-
     if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
@@ -34,7 +33,6 @@ export async function deleteAssistant(params: DeleteAssistantParams) {
     }
 
     // Delete the assistant
-    console.log("Deleting assistant with ID:", params.assistantId);
 
     const deletedAssistant = await db.assistant.delete({
 
@@ -43,11 +41,9 @@ export async function deleteAssistant(params: DeleteAssistantParams) {
       },
     });
 
-    console.log("Deleted assistant:", deletedAssistant);
-
     return { success: true, data: deletedAssistant };
   } catch (error: any) {
-    console.log("Delete assistant error:", error.stack);
+
     return { 
       success: false, 
       error: error.message || "Failed to delete assistant"

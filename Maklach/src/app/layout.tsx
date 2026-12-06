@@ -1,18 +1,11 @@
-import { Poppins } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { ClientProvider } from "./client-provider"; // We'll create this
 import { auth } from "../lib/auth";
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
-  variable: "--font-poppins",
-});
-
 export const metadata = {
-  title: "Maklach AI",
-  description: "smart call assistant",
+  title: "Maklach AI | Voice assistant workspace",
+  description: "Create AI voice assistants with document knowledge, manage contacts, and connect browser and Twilio calls.",
 };
 
 export default async function RootLayout({
@@ -25,7 +18,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark">
       <body 
-        className={`${poppins.variable} antialiased`}
+        className="font-sans antialiased"
       >
         <ClientProvider session={session}>
           {children}

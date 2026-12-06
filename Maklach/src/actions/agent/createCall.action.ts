@@ -3,6 +3,7 @@
 import { USER_NOT_AUTHENTICATED } from "@/lib/errors";
 import twilio from "twilio";
 import https from "https";
+import { auth } from "@/lib/auth";
 import db from "@/lib/db";
 
 interface CreateCallParams {
@@ -14,7 +15,6 @@ const createUltravoxCall = async (assistant: any) => {
   const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
 
 const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
-console.log(systemPrompt)
 
   const config = {
     systemPrompt: systemPrompt,
@@ -55,6 +55,8 @@ console.log(systemPrompt)
 
 export async function createCall(params: CreateCallParams) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) throw new Error(USER_NOT_AUTHENTICATED);
     // Validate phone number format (E.164)
     const phoneRegex = /^\+[1-9]\d{1,14}$/;
     if (!phoneRegex.test(params.phoneNumber)) {
@@ -63,7 +65,7 @@ export async function createCall(params: CreateCallParams) {
 
     // Get assistant details with all configuration
     const assistant = await db.assistant.findUnique({
-      where: { id: params.assistantId },
+      where: { id: params.assistantId, userId: session.user.id },
       include: { knowledgeBase: true }
     });
 
@@ -74,7 +76,7 @@ export async function createCall(params: CreateCallParams) {
     // Create Ultravox call with assistant's configuration
     const ultravoxResponse = await createUltravoxCall(assistant);
     const data = ultravoxResponse as any;
-    console.log(data)
+
     const joinUrl = data.joinUrl;
 
     if (!joinUrl) {

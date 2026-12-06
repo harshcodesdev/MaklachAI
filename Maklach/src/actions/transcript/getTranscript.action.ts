@@ -1,4 +1,5 @@
 'use server';
+import { auth } from "@/lib/auth";
 
 import  db  from '@/lib/db';
 
@@ -10,9 +11,12 @@ interface TranscriptResponse {
 
 export async function getTranscript(callId: string): Promise<TranscriptResponse> {
   try {
+    const session = await auth();
+    if (!session?.user?.id) return { success: false, error: "Unauthorized" };
     const callHistory = await db.callHistory.findUnique({
       where: {
         id: callId,
+        userId: session.user.id,
       },
       select: {
         transcript: true,

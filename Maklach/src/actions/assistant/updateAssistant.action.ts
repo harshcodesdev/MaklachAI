@@ -50,7 +50,7 @@ export async function updateAssistant(params: CreateAssistantParams) {
     });
     return { success: true, data: assistant };
   } catch (error: any) {
-    console.log(error);
+
     return { success: false, error: error.message };
   }
 }

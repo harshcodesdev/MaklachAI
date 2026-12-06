@@ -1,3 +1,4 @@
+import { validTwilioWebhook } from "@/lib/twilio-webhook";
 import { NextResponse } from 'next/server';
 import twilio from 'twilio';
 import https from 'https';
@@ -9,7 +10,7 @@ async function createUltravoxCall(assistant: any) {
   const content=assistant.knowledgeBase.map((item: any) => item.content).join("\n");
 
 const systemPrompt= assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
-console.log(systemPrompt)
+
   const config = {
     systemPrompt: systemPrompt,
     model: "fixie-ai/ultravox",
@@ -21,7 +22,7 @@ console.log(systemPrompt)
   };
 
   try {
-    const response = await new Promise((resolve, reject) => {
+    const response = await new Promise<any>((resolve, reject) => {
       const request = https.request(ULTRAVOX_API_URL, {
         method: "POST",
         headers: {
@@ -60,18 +61,15 @@ console.log(systemPrompt)
 
 export async function POST(
   request: Request,
-  { params }: { params: { userId: string } }
+  { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
-    // Parse the URL-encoded body first
-    const body = await request.text();
-    const formData = new URLSearchParams(body);
-    const callSid = formData.get('CallSid');
-    const fromNumber = formData.get('From');
-    const userId = params.userId; // Store userId at the start
-
-    console.log("CallSid from form:", callSid);
-    console.log("From number:", fromNumber);
+    const { userId } = await params;
+    const formData = await request.formData();
+    if (!await validTwilioWebhook(request, formData, userId)) return new NextResponse("Forbidden", { status: 403 });
+    const callSid = formData.get("CallSid") as string;
+    const fromNumber = formData.get("From") as string;
+    if (!callSid) return new NextResponse("Missing CallSid", { status: 400 });
 
     // Get user's incoming call configuration
     const user = await db.user.findUnique({
@@ -93,9 +91,10 @@ export async function POST(
       throw new Error("No incoming call configuration found");
     }
 
+    if (user.credits < 1) throw new Error("Insufficient credits");
+
     // Create Ultravox call
     const ultravoxResponse = await createUltravoxCall(user.IncomingCallConfig.assistant);
-    console.log("Ultravox response:", ultravoxResponse);
 
     // Create call history record
     const callHistory = await db.callHistory.create({
@@ -113,8 +112,6 @@ export async function POST(
         callDuration: 0
       }
     });
-
-    console.log("Created call history:", callHistory);
 
     // Generate TwiML response
     const twiml = new twilio.twiml.VoiceResponse();

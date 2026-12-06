@@ -7,7 +7,7 @@ const footerNavs = [
 		label: "Product",
 		items: [
 			{
-				href: "/create-assistant",
+				href: "/assistants",
 				name: "Create Assistant",
 			},
 			{
@@ -15,8 +15,8 @@ const footerNavs = [
 				name: "Dashboard",
 			},
 			{
-				href: "/faq",
-				name: "FAQ",
+				href: "/#how-it-works",
+				name: "How it works",
 			},
 		],
 	},
@@ -24,12 +24,12 @@ const footerNavs = [
 		label: "Resources",
 		items: [
 			{
-				href: "/docs",
+				href: "https://github.com/harshcodesdev/MaklachAI#readme",
 				name: "Documentation",
 			},
 			{
-				href: "mailto:support@maklachai.com",
-				name: "Support",
+				href: "https://github.com/harshcodesdev/MaklachAI/issues",
+				name: "Issues",
 			},
 		],
 	},
@@ -43,7 +43,7 @@ export function SiteFooter() {
 					<div className="flex flex-col gap-4 mb-12">
 						<Link className="flex items-center text-md" href="/">
 							<PhoneIcon className="w-6 h-6 text-purple-600/70 dark:text-purple-400/70" />
-							<span className="ml-2">Maklach Ai</span>
+							<span className="ml-2">Maklach AI</span>
 						</Link>
 					</div>
 					<div className="gap-8 sm:gap-10 grid grid-cols-1 sm:grid-cols-2">
@@ -73,7 +73,7 @@ export function SiteFooter() {
 					<span className="text-gray-500 text-sm sm:text-center dark:text-gray-400">
 						Copyright © {new Date().getFullYear()}{" "}
 						<Link href="/" className="cursor-pointer">
-							Maklach Ai
+							Maklach AI
 						</Link>
 						. All Rights Reserved.
 					</span>

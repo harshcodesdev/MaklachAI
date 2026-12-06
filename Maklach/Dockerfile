@@ -1,34 +1,15 @@
-# Use Node.js LTS (Long Term Support) version
-FROM node:20-alpine
-
-# Install required dependencies including OpenSSL
-RUN apk add --no-cache \
-    openssl \
-    openssl-dev \
-    libc6-compat \
-    libssl3
-
-# Install pnpm using npm
-RUN npm install -g pnpm@latest
-
-# Set working directory
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends openssl poppler-utils ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN npm install -g pnpm@9.15.5
 WORKDIR /app
-
-# Copy package files
-COPY package.json pnpm-lock.yaml* ./
-
-# Install dependencies
-RUN pnpm install
-
-# Copy the rest of the application
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY . .
-
-# Update Prisma schema with correct binary target and generate client
-RUN sed -i 's/provider = "prisma-client-js"/provider = "prisma-client-js"\n  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]/' prisma/schema.prisma \
-    && pnpm prisma generate
-
-# Expose the port the app runs on
+# Public billing IDs are optional build-time values, never secrets.
+ARG NEXT_PUBLIC_STRIPE_STARTER_PRICE_ID
+ARG NEXT_PUBLIC_STRIPE_PRO_PRICE_ID
+ARG NEXT_PUBLIC_STRIPE_ENTERPRISE_PRICE_ID
+RUN pnpm build
+ENV NODE_ENV=production
 EXPOSE 3000
-
-# Start the application
-CMD pnpm prisma migrate deploy && pnpm dev
+CMD ["sh", "docker-entrypoint.sh", "pnpm", "start"]

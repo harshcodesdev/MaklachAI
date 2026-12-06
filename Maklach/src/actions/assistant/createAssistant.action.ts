@@ -18,17 +18,15 @@ interface CreateAssistantParams {
 }
 
 export async function createAssistant(params: CreateAssistantParams) {
-    console.log("params",params)
-  const session = await auth();
 
+  const session = await auth();
 
   if(!session?.user?.id){
     throw Error(USER_NOT_AUTHENTICATED);
   }
 
   try{
-    console.log("hello",params)
-    
+
   const assistant = await db.assistant.create({
     data: {
       name: params.name,

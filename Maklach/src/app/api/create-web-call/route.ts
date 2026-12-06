@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const { assistantId } = body
 
     const assistant = await db.assistant.findUnique({
-      where: { id: assistantId },
+      where: { id: assistantId, userId: session.user.id },
       include: { knowledgeBase: true }
     })
 
@@ -64,9 +64,9 @@ export async function POST(request: Request) {
       body: JSON.stringify(ultravoxConfig)
     })
 
+    if (!response.ok) throw new Error("Voice provider could not create the call");
     const data = await response.json()
-    console.log('Ultravox response:', data)
-    
+
     if (!data.joinUrl) {
       throw new Error(data.detail || 'Failed to create call')
     }

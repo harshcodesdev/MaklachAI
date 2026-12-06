@@ -13,6 +13,11 @@ export async function uploadKnowledgeBase(files: File[], assistantId: string) {
       throw new Error("Unauthorized")
     }
 
+    const assistant = await db.assistant.findUnique({
+      where: { id: assistantId, userId: session.user.id }
+    });
+    if (!assistant) throw new Error("Assistant not found");
+
     const knowledgeBaseEntries = await Promise.all(
       files.map(async (file) => {
         // Check file size
@@ -21,7 +26,7 @@ export async function uploadKnowledgeBase(files: File[], assistantId: string) {
         }
 
         let content = ""
-        
+
         try {
           if (file.type === "application/pdf") {
             content = await extractTextFromPDF(file)
@@ -45,7 +50,7 @@ export async function uploadKnowledgeBase(files: File[], assistantId: string) {
           })
         } catch (error) {
           console.error(`Error processing file ${file.name}:`, error)
-          throw new Error(`Failed to process ${file.name}: ${error.message}`)
+          throw new Error(`Failed to process ${file.name}: ${error instanceof Error ? error.message : "Unknown error"}`)
         }
       })
     )
@@ -53,9 +58,9 @@ export async function uploadKnowledgeBase(files: File[], assistantId: string) {
     return { success: true, data: knowledgeBaseEntries }
   } catch (error) {
     console.error("Error uploading knowledge base:", error)
-    return { 
-      success: false, 
-      error: error.message || "Failed to upload knowledge base" 
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to upload knowledge base"
     }
   }
-} 
+}

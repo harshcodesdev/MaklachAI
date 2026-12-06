@@ -1,79 +1,23 @@
-"use client";
-
-import TextShimmer from "./ui/text-shimmer";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { HoverBorderGradient } from "./ui/hover-border-gradient";
-import { cn } from "@/lib/utils";
-import { ArrowRightIcon } from "@radix-ui/react-icons";
-import { useInView } from "framer-motion";
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
-import { BorderBeam } from "./ui/border-beam";
+import { ArrowRight, AudioLines, BookOpen, Phone } from "lucide-react";
+import { Button } from "./ui/button";
 
 export default function HeroSection() {
-	const ref = useRef(null);
-	const inView = useInView(ref, { once: true, margin: "-100px" });
-	return (
-		<section
-			id="hero"
-			className="relative mx-auto mt-32 px-6 md:px-8 max-w-[80rem] text-center"
-		>
-			<div className="inline-flex justify-between items-center gap-1 border-white/5 bg-white/10 hover:bg-white/20 opacity-0 backdrop-filter-[12px] px-3 border rounded-full h-7 text-white text-xs dark:text-black transition-all translate-y-[-1rem] animate-fade-in hover:cursor-pointer ease-in group">
-				<TextShimmer className="inline-flex justify-center items-center">
-					<span>✨ Beta Release – Experience the Future of Telephony</span>{" "}
-					<ArrowRightIcon className="ml-1 transition-transform group-hover:translate-x-0.5 duration-300 ease-in-out size-3" />
-				</TextShimmer>
-			</div>
-		<h1 className="bg-clip-text bg-gradient-to-br from-30% from-black dark:from-white to-black/40 dark:to-white/40 opacity-0 py-6 font-medium text-5xl text-balance text-transparent sm:text-6xl md:text-7xl lg:text-8xl leading-none tracking-tighter translate-y-[-1rem] animate-fade-in [--animation-delay:200ms]">
-  MAKLACH AI smart call assistants
-</h1>
-
-			<p className="opacity-0 mb-12 text-balance text-gray-400 text-lg md:text-xl tracking-tight translate-y-[-1rem] animate-fade-in [--animation-delay:400ms]">
-				With Maklach Ai, streamline your call management – from AI-driven incoming calls and smart outbound campaigns to dynamic knowledge bases and comprehensive call histories.
-			</p>
-			<div className="flex justify-center items-center">
-				<Link href="/signup" className="">
-					<HoverBorderGradient
-						containerClassName="rounded-full"
-						as="button"
-						className="flex items-center space-x-2 bg-white dark:bg-black text-black dark:text-white"
-					>
-						Get Started
-						<ChevronRight className="ml-1 transition-all group-hover:translate-x-1 duration-300 ease-out size-4" />
-					</HoverBorderGradient>
-				</Link>
-			</div>
-
-			<div
-				ref={ref}
-				className="relative after:[background:linear-gradient(to_top,hsl(var(--background))_30%,transparent)] after:z-50 after:absolute after:inset-0 opacity-0 mt-[8rem] animate-fade-up [--animation-delay:400ms] [perspective:2000px]"
-			>
-				<div
-					className={`rounded-xl border border-white/10 bg-white bg-opacity-[0.01] before:absolute before:bottom-1/2 before:left-0 before:top-0 before:h-full before:w-full before:opacity-0 before:[filter:blur(180px)] before:[background-image:linear-gradient(to_bottom,var(--color-one),var(--color-one),transparent_40%)] ${
-						inView ? "before:animate-image-glow" : ""
-					}`}
-				>
-					<BorderBeam
-						size={200}
-						duration={12}
-						delay={11}
-						colorFrom="var(--color-two)"
-						colorTo="var(--color-three)"
-					/>
-
-					<img
-						src="/hero-dark.png"
-						alt="Hero Image"
-						className="dark:block relative hidden border rounded-[inherit] w-full h-full object-contain"
-					/>
-					<img
-						src="/hero-light.png"
-						alt="Hero Image"
-						className="block relative dark:hidden border rounded-[inherit] w-full h-full object-contain"
-					/>
-				</div>
-			</div>
-		</section>
-	);
+  return (
+    <section className="relative mx-auto max-w-6xl px-6 pb-16 pt-20 sm:pt-28">
+      <div className="max-w-3xl">
+        <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-400/10 px-4 py-2 text-sm text-purple-300"><AudioLines size={16} aria-hidden="true" /> Maklach AI · Voice assistants</p>
+        <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-6xl lg:text-7xl">Give every call<br /><span className="text-purple-400">a clear purpose.</span></h1>
+        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">Create an AI voice assistant, give it your knowledge, and try a conversation in your browser. Manage contacts and connect Twilio for phone calls from one workspace.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button asChild size="lg"><Link href="/signup">Create your assistant <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Link></Button>
+          <Button asChild size="lg" variant="outline"><Link href="#how-it-works">See how it works</Link></Button>
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">Browser calls require microphone access and a configured voice service.</p>
+      </div>
+      <div id="how-it-works" className="mt-16 grid scroll-mt-20 gap-6 rounded-2xl border bg-card p-6 sm:grid-cols-3 sm:p-8">
+        {[{ icon: AudioLines, title: "01 · Shape the conversation", text: "Set your assistant’s prompt, voice, and language." }, { icon: BookOpen, title: "02 · Add your knowledge", text: "Upload PDF or Word documents to provide context." }, { icon: Phone, title: "03 · Start talking", text: "Test in your browser, then connect a phone number." }].map(({ icon: Icon, title, text }) => <div key={title}><Icon className="mb-4 h-6 w-6 text-purple-400" aria-hidden="true" /><h2 className="font-medium">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>)}
+      </div>
+    </section>
+  );
 }

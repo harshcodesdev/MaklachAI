@@ -78,7 +78,7 @@ export default function SignIn() {
 
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <Card className="w-[400px]">
+        <Card className="w-full max-w-[400px] mx-4">
           <CardHeader>
             <CardTitle>Sign In</CardTitle>
           </CardHeader>
@@ -86,6 +86,8 @@ export default function SignIn() {
             <form onSubmit={handleCredentialsSignIn} className="space-y-4">
               <Input
                 type="email"
+                aria-label="Email"
+                autoComplete="email"
                 placeholder="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -93,6 +95,8 @@ export default function SignIn() {
               />
               <Input
                 type="password"
+                aria-label="Password"
+                autoComplete="current-password"
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

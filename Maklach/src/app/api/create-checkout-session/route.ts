@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import Stripe from "stripe"
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-01-27.acacia",
-})
+import { getStripe } from "@/lib/stripe"
+import { creditsForPrice } from "@/lib/billing"
 
 export async function POST(request: Request) {
   try {
@@ -14,9 +11,11 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { priceId, credits } = body
+    const { priceId } = body
+    const credits = creditsForPrice(priceId)
+    if (!credits) return NextResponse.json({ error: "Invalid credit package" }, { status: 400 })
 
-    const stripeSession = await stripe.checkout.sessions.create({
+    const stripeSession = await getStripe().checkout.sessions.create({
       success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?success=true`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard?canceled=true`,
       mode: "payment",

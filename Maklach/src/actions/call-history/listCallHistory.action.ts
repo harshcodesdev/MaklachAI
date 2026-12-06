@@ -35,9 +35,7 @@ export async function listCallHistory(params: ListCallHistoryParams) {
     const where = {
       AND: [
         {
-          assistantName: {
-            in: assistantNames
-          }
+          userId: session.user.id
         },
         params.searchTerm ? {
           OR: [

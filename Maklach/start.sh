@@ -1,5 +1,4 @@
 #!/bin/sh
-echo "Running database migrations..."
+set -eu
 pnpm prisma migrate deploy
-echo "Starting the application..."
-exec pnpm dev 
+exec pnpm start

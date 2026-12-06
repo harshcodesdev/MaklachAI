@@ -12,7 +12,7 @@ export async function deleteContact(id: string) {
     throw Error(USER_NOT_AUTHENTICATED);
   }
     await db.contact.delete({
-      where: { id }
+      where: { id, contactList: { userId: session.user.id } }
     });
 
     return { success: true };

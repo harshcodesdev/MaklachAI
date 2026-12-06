@@ -23,7 +23,6 @@ export async function fetchCampaigns(): Promise<{
   try {
     const session = await auth();
 
-
     if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
@@ -128,9 +127,12 @@ export async function stopCampaign(id: string) {
 
 export async function getCampaignsByContactList(contactListId: string) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) throw new Error(USER_NOT_AUTHENTICATED);
     const campaigns = await db.campaign.findMany({
       where: {
-        contactListId: contactListId
+        contactListId: contactListId,
+        userId: session.user.id
       },
       select: {
         id: true,

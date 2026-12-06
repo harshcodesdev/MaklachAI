@@ -15,7 +15,6 @@ const ULTRAVOX_API_URL = "https://api.ultravox.ai/api/calls";
 async function createUltravoxCall(assistant: any) {
   const content = assistant.knowledgeBase.map((item: any) => item.content).join("\n");
   const systemPrompt = assistant.systemPrompt + "The knowledge base is as follows:\n" + content + `\n You must respond in ${assistant.language}.`;
-  console.log(systemPrompt);
 
   const config = {
     systemPrompt: systemPrompt,
@@ -89,16 +88,12 @@ async function logCampaignEvent(campaignId: string, message: string, level: stri
 }
 
 export async function startCampaign(campaignId: string) {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, error: USER_NOT_AUTHENTICATED };
   try {
 
-    const session = await auth()
-    
-    if (!session?.user?.id) {
-    throw Error(USER_NOT_AUTHENTICATED)
-    };
-
     const campaign = await db.campaign.findUnique({
-      where: { id: campaignId },
+      where: { id: campaignId, userId: session.user.id },
       include: {
         voiceAssistant: {
           include: {
@@ -114,7 +109,7 @@ export async function startCampaign(campaignId: string) {
       }
     });
 
-    if (!campaign || !campaign.number) {
+    if (!campaign || !campaign.number || campaign.voiceAssistant.userId !== session.user.id || campaign.contactList.userId !== session.user.id || campaign.number.userId !== session.user.id) {
       throw new Error("Campaign or phone number not found");
     }
 
@@ -124,7 +119,7 @@ export async function startCampaign(campaignId: string) {
     );
 
     await db.campaign.update({
-      where: { id: campaignId },
+      where: { id: campaignId, userId: session.user.id },
       data: {
         status: CampaignStatus.RUNNING,
         startDate: new Date(),
@@ -142,12 +137,12 @@ export async function startCampaign(campaignId: string) {
       
       try {
         const currentStatus = await db.campaign.findUnique({
-          where: { id: campaignId },
+          where: { id: campaignId, userId: session.user.id },
           select: { status: true },
         });
 
         if (currentStatus?.status !== CampaignStatus.RUNNING) {
-          console.log("Campaign stopped or paused");
+
           break;
         }
 
@@ -164,9 +159,7 @@ export async function startCampaign(campaignId: string) {
           throw new Error("Insufficient credits");
         }
 
-        console.log(`Attempting to call ${contact.phoneNumber}`);
         const ultravoxResponse = await createUltravoxCall(campaign.voiceAssistant);
-        console.log("ultarchjg", ultravoxResponse);
 
         //@ts-ignore
         if (!ultravoxResponse.joinUrl) {
@@ -186,7 +179,6 @@ export async function startCampaign(campaignId: string) {
         });
 
         callSid = call.sid;
-        console.log(`Created call with SID: ${callSid}`);
 
         // Create call history record
         callHistory = await db.callHistory.create({
@@ -197,6 +189,8 @@ export async function startCampaign(campaignId: string) {
             customerNumber: contact.phoneNumber,
             callStartedAt: new Date(),
             callSid: callSid,
+            userId: session.user.id,
+            ultravoxCallId: (ultravoxResponse as any).callId,
             callAnswered: false,
             transcript: "",
             callSummary: "",
@@ -214,8 +208,7 @@ export async function startCampaign(campaignId: string) {
           try {
             await new Promise(resolve => setTimeout(resolve, 5000)); // Check every 5 seconds
             callStatus = await client.calls(callSid).fetch();
-            console.log(`Call ${callSid} status: ${callStatus.status}`);
-            
+
             if (callStatus.status === 'completed' || 
                 callStatus.status === 'failed' || 
                 callStatus.status === 'no-answer' ||
@@ -229,7 +222,7 @@ export async function startCampaign(campaignId: string) {
             console.error(`Error fetching call status (attempt ${retryCount}/${maxRetries}):`, fetchError);
             // If we've reached max retries, assume call is done to avoid hanging
             if (retryCount >= maxRetries) {
-              console.log(`Max retries reached for call ${callSid}, proceeding with available data`);
+
               callCompleted = true;
             }
             await new Promise(resolve => setTimeout(resolve, 2000)); // Wait before retry
@@ -252,11 +245,8 @@ export async function startCampaign(campaignId: string) {
             options
           );
 
-          console.log("Transcript response:", transcriptResponse);
-
           if (transcriptResponse.ok) {
             const transcriptData = await transcriptResponse.json();
-            console.log("Raw transcript data:", transcriptData);
 
             // Extract all messages from results, including both agent and user
             const messages = transcriptData.results
@@ -268,8 +258,6 @@ export async function startCampaign(campaignId: string) {
               }))
               .sort((a: any, b: any) => a.timestamp - b.timestamp); // Sort by timestamp
 
-            console.log("Processed messages:", messages);
-            
             if (callHistory) {
               await db.callHistory.update({
                 where: { id: callHistory.id },
@@ -298,7 +286,7 @@ export async function startCampaign(campaignId: string) {
         // Deduct credits based on call duration regardless of other errors
         if (callDuration > 0) {
           const minutesUsed = callDuration / 60;
-          console.log(`Call duration: ${callDuration} seconds (${minutesUsed.toFixed(2)} minutes)`);
+
           await checkAndDeductCredits(campaign.voiceAssistant.userId, minutesUsed);
         }
 
@@ -323,7 +311,7 @@ export async function startCampaign(campaignId: string) {
         if (callDuration > 0) {
           try {
             const minutesUsed = callDuration / 60;
-            console.log(`Attempting to deduct credits for failed call: ${minutesUsed.toFixed(2)} minutes`);
+
             await checkAndDeductCredits(campaign.voiceAssistant.userId, minutesUsed);
           } catch (creditError) {
             console.error("Failed to deduct credits:", creditError);
@@ -334,7 +322,7 @@ export async function startCampaign(campaignId: string) {
 
     // Update campaign with final stats
     await db.campaign.update({
-      where: { id: campaignId },
+      where: { id: campaignId, userId: session.user.id },
       data: {
         status: CampaignStatus.COMPLETED,
         endDate: new Date(),
@@ -343,14 +331,13 @@ export async function startCampaign(campaignId: string) {
       },
     });
 
-    console.log(`Campaign completed. Success: ${successfulCalls}, Failed: ${failedCalls}`);
     revalidatePath("/campaigns");
     return { success: true };
 
   } catch (error) {
     console.error("Campaign error:", error);
-    await db.campaign.update({
-      where: { id: campaignId },
+    await db.campaign.updateMany({
+      where: { id: campaignId, userId: session.user.id },
       data: {
         status: CampaignStatus.FAILED,
         endDate: new Date(),
@@ -362,8 +349,10 @@ export async function startCampaign(campaignId: string) {
 
 export async function pauseCampaign(campaignId: string) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) throw new Error(USER_NOT_AUTHENTICATED);
     await db.campaign.update({
-      where: { id: campaignId },
+      where: { id: campaignId, userId: session.user.id },
       data: {
         status: CampaignStatus.PAUSED,
       },
@@ -380,8 +369,10 @@ export async function pauseCampaign(campaignId: string) {
 
 export async function stopCampaign(campaignId: string) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) throw new Error(USER_NOT_AUTHENTICATED);
     await db.campaign.update({
-      where: { id: campaignId },
+      where: { id: campaignId, userId: session.user.id },
       data: {
         status: CampaignStatus.COMPLETED,
         endDate: new Date(),

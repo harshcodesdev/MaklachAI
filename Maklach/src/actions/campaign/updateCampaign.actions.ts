@@ -40,6 +40,13 @@ export async function updateCampaign(
       throw new Error("Missing required fields");
     }
 
+    const [ownedAssistant, ownedNumber, ownedList] = await Promise.all([
+      db.assistant.findUnique({ where: { id: assistantId, userId: session.user.id } }),
+      db.phoneNumber.findUnique({ where: { id: numberId, userId: session.user.id } }),
+      db.contactList.findUnique({ where: { id: contactListId, userId: session.user.id } }),
+    ]);
+    if (!ownedAssistant || !ownedNumber || !ownedList) throw new Error("Campaign resources not found");
+
     // Verify campaign exists and belongs to user
     const existingCampaign = await db.campaign.findFirst({
       where: {

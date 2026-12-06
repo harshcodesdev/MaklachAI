@@ -376,14 +376,13 @@ export default function CampaignsPage() {
   }
 
   const handleDelete = async (campaign: Campaign) => {
-    console.log("Deleting campaign:", campaign)
+
     setCampaignToDelete(campaign)
     setIsDeleteDialogOpen(true)
   }
 
-
   const confirmDelete = async () => {
-    console.log("Confirming delete")
+
     if (!campaignToDelete) return
   
     setIsDeleting(true)

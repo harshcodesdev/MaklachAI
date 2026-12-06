@@ -34,13 +34,17 @@ export async function addContact(params: AddContactParams) {
   try {
     const session = await auth();
 
-
     if(!session?.user?.id){
       throw Error(USER_NOT_AUTHENTICATED);
     }
     if (!params.phoneNumber || !params.contactListId) {
       throw new Error("Phone number and contact list ID are required");
     }
+
+    const list = await db.contactList.findUnique({
+      where: { id: params.contactListId, userId: session.user.id }
+    });
+    if (!list) throw new Error("Contact list not found");
 
     const normalizedPhone = normalizePhoneNumber(params.phoneNumber);
 

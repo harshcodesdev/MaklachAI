@@ -15,8 +15,6 @@ export async function deleteCampaign(campaignId: string) {
       }
     }
 
-    console.log("Deleting campaign:", campaignId)
-
     // Check if campaign exists and belongs to user
     const campaign = await db.campaign.findFirst({
       where: {

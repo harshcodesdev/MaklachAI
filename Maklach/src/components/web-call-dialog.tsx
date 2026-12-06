@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogHeader, DialogDescription } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useEffect, useState } from "react"
 import { Loader2, Mic, MicOff } from "lucide-react"
@@ -11,13 +11,7 @@ interface WebCallDialogProps {
   assistant: {
     id: string
     name: string
-    systemPrompt: string
-    model: string
-    voice: string
-    language: string
-    speakFirst: 'CLIENT' | 'AGENT'
-    temperature: number
-    knowledgeBase: Array<{ content: string }>
+
   }
 }
 
@@ -70,8 +64,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       })
 
       const callDetails = await response.json()
-      console.log(callDetails)
-      
+
       if (!callDetails.success) {
         throw new Error(callDetails.error)
       }
@@ -84,7 +77,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
       uvSession.addEventListener('status', (e: any) => {
         const newStatus = e.target._status
         setStatus(newStatus)
-        console.log(newStatus);
+
         if (newStatus === 'idle') {
           setIsMicActive(true)
           setCallStartTime(Date.now())
@@ -121,7 +114,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
         if (callStartTime) {
           const callDuration = (Date.now() - callStartTime) / 1000;
           await deductCredits(callDuration);
-          console.log(`Call duration: ${callDuration} seconds`)
+
         }
       }
       onClose()
@@ -149,6 +142,7 @@ export function WebCallDialog({ isOpen, onClose, assistant }: WebCallDialogProps
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
+          <DialogTitle>Call {assistant.name}</DialogTitle>
           <DialogDescription>
             Speaking with AI Assistant 
           </DialogDescription>

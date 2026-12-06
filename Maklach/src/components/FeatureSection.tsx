@@ -49,24 +49,24 @@ export function FeaturesSection() {
 			icon: <IconChartBar />,
 		},
 		{
-			title: "Scalable Infrastructure",
+			title: "Contact Lists",
 			description:
-				"Built on robust cloud services, Maklach Ai grows with your business and handles high volumes effortlessly.",
+				"Import contacts from a spreadsheet and organize them into lists for outbound campaigns.",
 			icon: <IconTicket />,
 		},
 		{
-			title: "Secure & Sustainable",
+			title: "Call Credits",
 			description:
-				"Experience a secure, eco-friendly platform designed to meet the demands of modern communication.",
+				"View your available call credits and purchase additional credit packages when billing is configured.",
 			icon: <IconLeaf />,
 		},
 	];
 	return (
 		<section className="my-20 py-14">
 			<div className="flex flex-col items-center gap-2 space-y-4 mx-auto my-14 md:px-8 max-w-[63rem] text-center">
-				<h1 className="font-bold text-6xl">The Future of Call Management</h1>
+				<h2 className="font-semibold text-3xl sm:text-5xl">Your call workspace</h2>
 				<span className="text-gray-500 text-xl">
-					Experience a new era of intelligent telephony with Maklach Ai—seamless call handling, customized assistants, and actionable insights at your fingertips.
+					Experience a new era of intelligent telephony with Maklach AI—seamless call handling, customized assistants, and actionable insights at your fingertips.
 				</span>
 			</div>
 			<div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 mx-auto py-10 max-w-7xl">

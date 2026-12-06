@@ -6,11 +6,11 @@ export default auth((req) => {
   const { pathname } = req.nextUrl;
 
   // Public routes that don't require authentication
-  const publicRoutes = ["/login", "/signup", "/"];
+  const publicRoutes = ["/login", "/signup", "/", "/robots.txt"];
   const isPublicRoute = publicRoutes.includes(pathname);
 
   // Redirect authenticated users trying to access login/signup pages
-  if (isLoggedIn && isPublicRoute) {
+  if (isLoggedIn && ["/login", "/signup"].includes(pathname)) {
     return NextResponse.redirect(new URL("/assistants", req.url));
   }
 
@@ -24,5 +24,5 @@ export default auth((req) => {
 
 // Specify which routes should be processed by the middleware
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/", "/login", "/signup", "/pricing", "/test", "/dashboard/:path*", "/assistants/:path*", "/contact-list/:path*", "/campaigns/:path*", "/incoming-calls/:path*", "/knowledge-bases/:path*", "/phone-number/:path*", "/call-history/:path*"],
 };

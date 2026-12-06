@@ -1,2 +1,10 @@
 node_modules
 dist
+
+.env
+.env.*
+!.env.example
+.next/
+*.tsbuildinfo
+coverage/
+__pycache__/
